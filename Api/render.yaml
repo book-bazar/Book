@@ -26,6 +26,8 @@ services:
         value: book-backcovers
       - key: SUPABASE_SIGNED_URL_EXPIRES
         value: "3600"
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         value: smtp-relay.brevo.com
       - key: SMTP_PORT
