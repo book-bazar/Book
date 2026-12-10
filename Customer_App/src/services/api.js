@@ -1,26 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../config/supabase';
 
-const APP_ENV = __DEV__ ? 'testing' : 'production';
-const RENDER_BACKEND_BASE_URL = 'https://bookbazar-api-1.onrender.com/api';
-const ANDROID_DEBUG_BACKEND_BASE_URL = 'http://192.168.1.2:5004/api';
-const ANDROID_DEBUG_BACKEND_FALLBACKS = [
-  'http://10.0.2.2:5004/api',
-  'http://127.0.0.1:5004/api',
-  'http://localhost:5004/api',
-  'http://192.168.137.1:5004/api',
-];
+const RENDER_BACKEND_BASE_URL = 'https://book-7cbb.onrender.com/api';
 const ENV_API_BASE_URLS = {
   testing: [
-    ANDROID_DEBUG_BACKEND_BASE_URL,
-    ...ANDROID_DEBUG_BACKEND_FALLBACKS,
+    RENDER_BACKEND_BASE_URL,
   ],
   production: [
     RENDER_BACKEND_BASE_URL,
   ],
 };
 
-const API_BASE_URL_CANDIDATES = ENV_API_BASE_URLS[APP_ENV] || ENV_API_BASE_URLS.testing;
+const API_BASE_URL_CANDIDATES = ENV_API_BASE_URLS.production;
 const REQUEST_TIMEOUT_MS = 4000;
 let activeBaseUrl = null;
 
