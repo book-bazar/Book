@@ -3,16 +3,42 @@ services:
     name: bookbazar-api
     runtime: node
     plan: free
+    rootDir: Api
     buildCommand: npm install
     startCommand: node server.js
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
-      - key: MONGO_URI
+      - key: SUPABASE_URL
+        value: https://fmojdwtqcdltgyxaogvn.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_E8rsddi_-jiOrVGm-_o6Rg_Ye_aQcxz
+      - key: SUPABASE_SECRET_KEY
         sync: false
-      - key: MONGO_DB_NAME
-        value: bookbazar
-      - key: JWT_SECRET
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_BOOK_BUCKET
+        value: book-pdfs
+      - key: SUPABASE_COVER_BUCKET
+        value: book-covers
+      - key: SUPABASE_BACKCOVER_BUCKET
+        value: book-backcovers
+      - key: SUPABASE_SIGNED_URL_EXPIRES
+        value: "3600"
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
         sync: false
       - key: CORS_ORIGIN
         value: "*"
