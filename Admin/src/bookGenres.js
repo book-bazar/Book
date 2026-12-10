@@ -1,0 +1,18 @@
+export const BOOK_GENRES = [
+  'Fiction',
+  'Non-Fiction',
+  'Academic',
+  'Mystery',
+  'Romance',
+  'Self Help',
+  'Self-Help',
+  'Sci-Fi',
+  'Biography',
+  'History',
+  'Children',
+  'Technology',
+  'Business',
+  'Programming',
+  'Psychology',
+  'Entrepreneurship',
+]

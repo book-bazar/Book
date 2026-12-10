@@ -1,0 +1,9 @@
+<resources>
+    <color name="checkout_green">#54AE44</color>
+    <color name="checkout_text">#111111</color>
+    <color name="checkout_muted">#9E9E9E</color>
+    <color name="checkout_border">#E1E1E1</color>
+    <color name="checkout_surface">#FFFFFF</color>
+    <dimen name="checkout_horizontal">20dp</dimen>
+    <dimen name="checkout_card_radius">12dp</dimen>
+</resources>

@@ -1,0 +1,65 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "src/assets/fonts/Inter-Bold.ttf",
+      "sha1": "b7ab5dc5e8d605338223de7a8ffe3ebea409d3bc"
+    },
+    {
+      "path": "src/assets/fonts/Inter-Medium.ttf",
+      "sha1": "78f01e4f13a7da5c283f4d0b5d36dc489eb5ab73"
+    },
+    {
+      "path": "src/assets/fonts/Inter-Regular.ttf",
+      "sha1": "78eae8a823f461192b4df2d67d7eaa818cf09b5a"
+    },
+    {
+      "path": "src/assets/fonts/Inter-SemiBold.ttf",
+      "sha1": "1048573ec372a0c4a60bd3d5b3ab3b82bc3973da"
+    },
+    {
+      "path": "src/assets/fonts/Literata-Bold.ttf",
+      "sha1": "0228d0b64b3757c27ad013e3195a04f4ccf4415b"
+    },
+    {
+      "path": "src/assets/fonts/Literata-Italic.ttf",
+      "sha1": "7fc3db50315c8a266817d27420a21261c424f752"
+    },
+    {
+      "path": "src/assets/fonts/Literata-Medium.ttf",
+      "sha1": "b6559632bf9f6d27ab396e2c60c234bba98146d2"
+    },
+    {
+      "path": "src/assets/fonts/Literata-Regular.ttf",
+      "sha1": "3ed541aa21f8ca3fa13de643a397a54f81765fc4"
+    },
+    {
+      "path": "src/assets/fonts/OFL-Inter.txt",
+      "sha1": "cdd01b7e68db81d663f1c3820b6f7c40028900dd"
+    },
+    {
+      "path": "src/assets/fonts/OFL-Literata.txt",
+      "sha1": "3efdefb6c449774d71f930dca0fc4001eb56485c"
+    },
+    {
+      "path": "src/assets/fonts/OFL-Playfair-Display.txt",
+      "sha1": "e997375e22668c444135764f63ddae74fc617985"
+    },
+    {
+      "path": "src/assets/fonts/PlayfairDisplay-Bold.ttf",
+      "sha1": "836c676dc3499efc268c6937de5f5f53f5b50164"
+    },
+    {
+      "path": "src/assets/fonts/PlayfairDisplay-Medium.ttf",
+      "sha1": "723dd85827ecc4285899925a7bd6fc15b3f57b8a"
+    },
+    {
+      "path": "src/assets/fonts/PlayfairDisplay-Regular.ttf",
+      "sha1": "026d8e89a4b47d89102231176e3de3dade770b99"
+    },
+    {
+      "path": "src/assets/fonts/PlayfairDisplay-SemiBold.ttf",
+      "sha1": "2241ada3ac774a431a45969c00e3f0fe277da4fb"
+    }
+  ]
+}

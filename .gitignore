@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+**/node_modules/
+Customer_App/ios/Pods/
+Customer_App/vendor/bundle/
+
+# Environment files & secrets
+.env
+**/.env
+.env.local
+**/.env.local
+.env.*.local
+!**/.env.example
+!.env.example
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+Customer_App/android/.gradle/
+Customer_App/android/app/build/
+
+# Uploads & logs
+Api/uploads/books/*
+!Api/uploads/books/.gitkeep
+*.log
+npm-debug.log*
+.DS_Store
+**/.DS_Store

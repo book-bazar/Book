@@ -1,0 +1,21 @@
+function AuthInput({ label, type = 'text', value, onChange, required, placeholder, inputMode, maxLength, autoComplete }) {
+  return (
+    <label className="auth-field">
+      <span>{label}{required && <em> *</em>}</span>
+      <input type={type} value={value} onChange={onChange} placeholder={placeholder} required={required} inputMode={inputMode} maxLength={maxLength} autoComplete={autoComplete} />
+    </label>
+  )
+}
+
+function FileInput({ label, file, onChange }) {
+  return (
+    <label className="file-input">
+      <span>{label}</span>
+      <input type="file" onChange={onChange} accept=".pdf,.png,.jpg,.jpeg" />
+      <strong>{file || 'Choose a file'}</strong>
+      {file && <small>Selected locally</small>}
+    </label>
+  )
+}
+
+export { AuthInput, FileInput }

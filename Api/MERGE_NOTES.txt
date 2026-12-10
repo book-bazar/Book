@@ -1,0 +1,19 @@
+BookBazar API merge notes
+========================
+Merged Api(1).zip and Api 3.zip.
+
+Kept from Api(1):
+- Hardened Firebase Admin configuration and firebaseConfig.test.js.
+- README Firebase setup instructions and broader service-account ignore rule.
+
+Merged from Api 3:
+- Batch book status endpoint accepts both ids and bookIds.
+- Notification send endpoint accepts image and imageUrl.
+- Notification model persists image and imageUrl.
+
+Security:
+- .env is excluded from the merged ZIP. Create it from .env.example and supply your own secrets.
+- Firebase service-account credentials are excluded.
+- node_modules is excluded.
+
+See MERGE_REPORT.md for details.
