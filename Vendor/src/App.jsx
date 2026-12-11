@@ -81,9 +81,18 @@ function App() {
       }
     })
 
+    const channel = supabase
+      .channel('vendor-db-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'vendors' }, restoreSession)
+      .subscribe()
+
+    window.addEventListener('focus', restoreSession)
+
     return () => {
       active = false
       subscription.unsubscribe()
+      window.removeEventListener('focus', restoreSession)
+      supabase.removeChannel(channel)
     }
   }, [])
 

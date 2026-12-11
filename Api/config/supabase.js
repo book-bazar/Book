@@ -142,6 +142,60 @@ const resolveUserFromSupabaseToken = async (token) => {
   };
 };
 
+const findOrCreatePortalAuthUser = async (supabase, { email, password, metadata = {} }) => {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+    email: normalizedEmail,
+    password,
+    email_confirm: true,
+    user_metadata: metadata,
+  });
+
+  if (!authError && authData?.user) {
+    return { authUserId: authData.user.id, createdNew: true };
+  }
+
+  const msg = authError?.message || '';
+  if (!/already|exists|registered/i.test(msg)) {
+    throw new Error(msg || 'Unable to create auth account');
+  }
+
+  const { data: listData, error: listErr } = await supabase.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
+  if (listErr) throw listErr;
+
+  const existing = (listData?.users || []).find(
+    (u) => String(u.email || '').trim().toLowerCase() === normalizedEmail
+  );
+  if (!existing) {
+    throw new Error(msg || 'Auth account exists but could not be resolved');
+  }
+
+  const existingRoles = Array.isArray(existing.user_metadata?.roles)
+    ? existing.user_metadata.roles
+    : existing.user_metadata?.role
+      ? [existing.user_metadata.role]
+      : [];
+  const nextRoles = Array.from(
+    new Set([...existingRoles, ...(metadata.role ? [metadata.role] : [])])
+  );
+
+  await supabase.auth.admin
+    .updateUserById(existing.id, {
+      email_confirm: true,
+      user_metadata: {
+        ...(existing.user_metadata || {}),
+        ...metadata,
+        roles: nextRoles,
+      },
+    })
+    .catch(() => {});
+
+  return { authUserId: existing.id, createdNew: false };
+};
+
 module.exports = {
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY,
@@ -149,4 +203,5 @@ module.exports = {
   getSupabaseAdmin,
   getSupabaseAnon,
   resolveUserFromSupabaseToken,
+  findOrCreatePortalAuthUser,
 };

@@ -4,6 +4,7 @@ import bookBazarMark from '../../assets/BookBazar logo.svg'
 import { AuthLayout, AuthCardTopbar } from '../../components/common/AuthComponents'
 import { AuthInput } from '../../components/forms/AuthFields'
 import { registerVendor, sendVendorSignupEmailOtp, verifySignupEmailOtp } from '../../services/vendorService'
+import { supabase } from '../../config/supabase'
 
 const signupSteps = ['Account', 'Store Info']
 
@@ -38,6 +39,7 @@ function Signup({ onLogin }) {
   const [otpBusy, setOtpBusy] = useState(false)
   const [otpFeedback, setOtpFeedback] = useState('')
   const [resendSeconds, setResendSeconds] = useState(0)
+  const [fieldErrors, setFieldErrors] = useState({ storeName: '', email: '', phone: '' })
   const otpInputRefs = useRef([])
   const otpVerificationInProgress = useRef(false)
 
@@ -54,6 +56,9 @@ function Signup({ onLogin }) {
     if (field === 'pincode') value = value.replace(/\D/g, '').slice(0, 6)
     if (field === 'taxId') value = value.toUpperCase()
     setForm(current => ({ ...current, [field]: value }))
+    if (field === 'storeName' || field === 'email' || field === 'phone') {
+      setFieldErrors(current => ({ ...current, [field]: '' }))
+    }
     setError('')
     if (field === 'email') {
       setOtp(Array(6).fill(''))
@@ -62,6 +67,33 @@ function Signup({ onLogin }) {
       setOtpFeedback('')
       setResendSeconds(0)
     }
+  }
+
+  const checkVendorFieldUnique = async (field, rawValue) => {
+    const val = String(rawValue || '').trim()
+    if (!val) return false
+    if (field === 'storeName') {
+      const { data } = await supabase.from('vendors').select('id').ilike('store_name', val).limit(1).maybeSingle()
+      const msg = data ? 'This store name already exists.' : ''
+      setFieldErrors(current => ({ ...current, storeName: msg }))
+      return Boolean(data)
+    }
+    if (field === 'email') {
+      const clean = val.toLowerCase()
+      if (!emailPattern.test(clean)) return false
+      const { data } = await supabase.from('vendors').select('id').eq('email', clean).limit(1).maybeSingle()
+      const msg = data ? 'A vendor account with this email already exists.' : ''
+      setFieldErrors(current => ({ ...current, email: msg }))
+      return Boolean(data)
+    }
+    if (field === 'phone') {
+      if (!/^\d{10}$/.test(val)) return false
+      const { data } = await supabase.from('vendors').select('id').eq('phone', val).limit(1).maybeSingle()
+      const msg = data ? 'This mobile number already exists.' : ''
+      setFieldErrors(current => ({ ...current, phone: msg }))
+      return Boolean(data)
+    }
+    return false
   }
 
   const verifyEmailOtp = async enteredOtp => {
@@ -97,6 +129,11 @@ function Signup({ onLogin }) {
     setOtpFeedback('')
     setOtpBusy(true)
     try {
+      const emailExists = await checkVendorFieldUnique('email', form.email)
+      if (emailExists) {
+        setError('A vendor account with this email already exists.')
+        return
+      }
       const response = await sendVendorSignupEmailOtp(form.email.trim())
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
@@ -171,6 +208,10 @@ function Signup({ onLogin }) {
       return
     }
     if (step === 1 && form.password !== form.confirmPassword) { setError('Passwords do not match.'); return }
+    if (step === 1 && (fieldErrors.storeName || fieldErrors.email || fieldErrors.phone)) {
+      setError(fieldErrors.storeName || fieldErrors.email || fieldErrors.phone)
+      return
+    }
     if (step === 2 && (!businessNamePattern.test(form.storeName.trim()) || !hasDistinctLetters(form.storeName))) {
       setError('Enter a valid store name using letters or numbers.')
       return
@@ -224,20 +265,18 @@ function Signup({ onLogin }) {
 
   if (success) return (
     <AuthLayout onLogin={onLogin}>
-      <section className="auth-card vendor-pending-card">
+      <section className="auth-card vendor-pending-card" style={{ textAlign: 'center' }} aria-labelledby="vendor-signup-success-title">
         <img className="auth-card-logo" src={bookBazarMark} alt="Book Bazar" />
-        <div className="vendor-pending-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22" fill="#fff8ec" stroke="#f59e0b" strokeWidth="2.2"/><circle cx="24" cy="24" r="16" fill="#fef3c7"/><path d="M24 14v10l6 4" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        <p className="auth-kicker">Vendor Portal</p>
+        <div style={{ width: '56px', height: '56px', margin: '0 auto 16px', background: '#4CAF50', color: '#fff', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
         </div>
-        <h1>Under Review</h1>
-        <div className="vendor-pending-badge"><span className="vendor-pending-dot" />Pending Admin Approval</div>
-        <p className="vendor-pending-body">Your application for <strong>{form.storeName}</strong> has been submitted. The admin team will review your details.</p>
-        <div className="vendor-pending-info">
-          <div className="vendor-pending-info-row"><span>Email</span><strong>{form.email}</strong></div>
-          <div className="vendor-pending-info-row"><span>Store</span><strong>{form.storeName}</strong></div>
-          <div className="vendor-pending-info-row"><span>Expected review</span><strong>2–3 business days</strong></div>
-        </div>
-        <button className="auth-submit" type="button" onClick={onLogin}>Back to Sign In</button>
+        <h1 id="vendor-signup-success-title">Application Submitted</h1>
+        <p>Your vendor application for <strong>{form.storeName || form.ownerName}</strong> is under review. We&apos;ll reach out to <strong>{form.email}</strong> within 1–2 business days.</p>
+        <button className="auth-submit" type="button" onClick={onLogin}>Back To Sign In</button>
       </section>
     </AuthLayout>
   )
@@ -252,7 +291,7 @@ function Signup({ onLogin }) {
         <form onSubmit={nextStep} noValidate>
           {step === 1 && <div className="signup-grid">
             <AuthInput label="Full Name"        value={form.ownerName}        onChange={upd('ownerName')}        placeholder="Your Full Name"     required autoComplete="name" />
-            <AuthInput label="Store Name"      value={form.storeName}        onChange={upd('storeName')}        placeholder="Your Store Name"    required maxLength={80} />
+            <AuthInput label="Store Name"      value={form.storeName}        onChange={upd('storeName')}        onBlur={() => checkVendorFieldUnique('storeName', form.storeName)} error={fieldErrors.storeName} placeholder="Your Store Name"    required maxLength={80} />
             <label className="auth-field vendor-signup-email-field">
               <span>Email Address <em>*</em></span>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -260,6 +299,7 @@ function Signup({ onLogin }) {
                   type="email"
                   value={form.email}
                   onChange={upd('email')}
+                  onBlur={() => checkVendorFieldUnique('email', form.email)}
                   placeholder="you@example.com"
                   autoComplete="email"
                   readOnly={emailVerified}
@@ -284,7 +324,12 @@ function Signup({ onLogin }) {
                           : 'Send OTP'}
                 </button>
               </div>
-              {otpSent && !emailVerified && otpFeedback && (
+              {fieldErrors.email && (
+                <small style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                  {fieldErrors.email}
+                </small>
+              )}
+              {otpSent && !emailVerified && otpFeedback && !fieldErrors.email && (
                 <small style={{ color: '#16a34a', fontWeight: 500, marginTop: '6px', display: 'block' }} role="status">
                   {otpFeedback}
                 </small>
@@ -339,7 +384,7 @@ function Signup({ onLogin }) {
                 </small>
               )}
             </div>
-            <AuthInput label="Phone Number"     value={form.phone}            onChange={upd('phone')}            placeholder="10-digit phone number" required inputMode="numeric" maxLength={10} autoComplete="tel-national" />
+            <AuthInput label="Phone Number"     value={form.phone}            onChange={upd('phone')}            onBlur={() => checkVendorFieldUnique('phone', form.phone)} error={fieldErrors.phone} placeholder="10-digit phone number" required inputMode="numeric" maxLength={10} autoComplete="tel-national" />
             <AuthInput label="Password" type="password" value={form.password} onChange={upd('password')}        placeholder="Create A Password"  required />
             <AuthInput label="Confirm Password" type="password" value={form.confirmPassword} onChange={upd('confirmPassword')} placeholder="Repeat Password" required />
           </div>}

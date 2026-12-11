@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import bookBazarMark from '../../assets/BookBazar logo.svg'
 import { AuthLayout, AuthCardTopbar } from '../../components/common/AuthComponents'
 import { loginVendor } from '../../services/vendorService'
 
@@ -7,6 +8,7 @@ function Login({ onSignedIn, onSignup, notice, onForgotPassword }) {
   const [form, setForm] = useState({ email: '', password: '' })
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
+  const [pendingVendor, setPendingVendor] = useState(null)
   const upd = f => e => { setForm(p => ({ ...p, [f]: e.target.value })); setError('') }
 
   const submit = async e => {
@@ -17,10 +19,32 @@ function Login({ onSignedIn, onSignup, notice, onForgotPassword }) {
       if (res.ok && res.data?.vendor) {
         localStorage.setItem('vendorUser', JSON.stringify(res.data.vendor))
         onSignedIn(res.data.vendor)
+      } else if (res.pending && res.vendor) {
+        setPendingVendor(res.vendor)
       } else {
         setError(res.message || 'Invalid credentials.')
       }
     } catch { setError('Unable to connect to the server.') }
+  }
+
+  if (pendingVendor) {
+    return (
+      <AuthLayout onLogin={() => setPendingVendor(null)}>
+        <section className="auth-card vendor-pending-card" style={{ textAlign: 'center' }} aria-labelledby="vendor-pending-title">
+          <img className="auth-card-logo" src={bookBazarMark} alt="Book Bazar" />
+          <p className="auth-kicker">Vendor Portal</p>
+          <div style={{ width: '56px', height: '56px', margin: '0 auto 16px', background: '#4CAF50', color: '#fff', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+          </div>
+          <h1 id="vendor-pending-title">Application Submitted</h1>
+          <p>Your vendor application for <strong>{pendingVendor.storeName || pendingVendor.ownerName}</strong> is under review. We&apos;ll reach out to <strong>{pendingVendor.email}</strong> within 1–2 business days.</p>
+          <button className="auth-submit" type="button" onClick={() => setPendingVendor(null)}>Back To Sign In</button>
+        </section>
+      </AuthLayout>
+    )
   }
 
   return (

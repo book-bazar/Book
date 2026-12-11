@@ -120,7 +120,7 @@ export async function loginVendor(form) {
     }
     if (vendor.status === 'pending') {
       await supabase.auth.signOut()
-      return { ok: false, message: 'Your vendor application is still pending admin approval.' }
+      return { ok: false, pending: true, vendor, message: 'Your vendor application is still pending admin approval.' }
     }
     if (vendor.status === 'rejected') {
       await supabase.auth.signOut()

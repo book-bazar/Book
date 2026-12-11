@@ -1,8 +1,9 @@
-function AuthInput({ label, type = 'text', value, onChange, required, placeholder, inputMode, maxLength, autoComplete }) {
+function AuthInput({ label, type = 'text', value, onChange, onBlur, error, required, placeholder, inputMode, maxLength, autoComplete }) {
   return (
     <label className="auth-field">
       <span>{label}{required && <em> *</em>}</span>
-      <input type={type} value={value} onChange={onChange} placeholder={placeholder} required={required} inputMode={inputMode} maxLength={maxLength} autoComplete={autoComplete} />
+      <input type={type} value={value} onChange={onChange} onBlur={onBlur} placeholder={placeholder} required={required} inputMode={inputMode} maxLength={maxLength} autoComplete={autoComplete} />
+      {error && <small style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', display: 'block' }}>{error}</small>}
     </label>
   )
 }

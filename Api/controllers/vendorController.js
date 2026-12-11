@@ -1,4 +1,4 @@
-const { getSupabaseAdmin, getSupabaseAnon } = require('../config/supabase');
+const { getSupabaseAdmin, getSupabaseAnon, findOrCreatePortalAuthUser } = require('../config/supabase');
 const { sendSuccess, sendError } = require('../utils/response');
 const emailService = require('../services/emailService');
 const supabaseStorage = require('../services/supabaseStorage');
@@ -101,30 +101,29 @@ const registerVendor = async (req, res) => {
       return sendError(res, 403, 'Verify your email before creating a vendor account');
     }
 
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      email: normalizedEmail,
-      password,
-      email_confirm: true,
-      user_metadata: {
-        name: String(ownerName).trim(),
-        storeName: String(storeName).trim(),
-        role: 'vendor',
-      },
-    });
-
-    if (authError || !authData?.user) {
-      const msg = authError?.message || 'Unable to create vendor auth account';
-      const isDuplicate = /already|exists|registered/i.test(msg);
-      return sendError(res, isDuplicate ? 409 : 500, isDuplicate ? 'A vendor account with this email already exists' : msg);
+    let authResult;
+    try {
+      authResult = await findOrCreatePortalAuthUser(supabase, {
+        email: normalizedEmail,
+        password,
+        metadata: {
+          name: String(ownerName).trim(),
+          storeName: String(storeName).trim(),
+          role: 'vendor',
+        },
+      });
+    } catch (authErr) {
+      return sendError(res, 500, authErr.message || 'Unable to create vendor auth account');
     }
-    createdAuthUserId = authData.user.id;
+    createdAuthUserId = authResult.createdNew ? authResult.authUserId : null;
+    const authUserId = authResult.authUserId;
 
     const vendorId = await generateNextAccountId('vendor');
 
     const { data: vendor, error: insertError } = await supabase
       .from('vendors')
       .insert({
-        auth_user_id: createdAuthUserId,
+        auth_user_id: authUserId,
         vendor_id: vendorId,
         owner_name: String(ownerName).trim(),
         store_name: String(storeName).trim(),
@@ -142,7 +141,9 @@ const registerVendor = async (req, res) => {
       .single();
 
     if (insertError || !vendor) {
-      await supabase.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      if (createdAuthUserId) {
+        await supabase.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      }
       return sendError(res, 500, insertError?.message || 'Unable to register vendor');
     }
 

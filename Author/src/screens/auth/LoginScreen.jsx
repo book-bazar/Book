@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import bookBazarMark from '../../assets/BookBazar logo.svg'
 import { supabase, fetchAuthorProfile } from '../../config/supabase'
 import { AuthLayout, AuthCardTopbar } from '../../components/auth/AuthLayout'
 
@@ -7,6 +8,7 @@ export default function Login({ onSignedIn, onSignup, notice, onForgotPassword }
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [pendingAuthor, setPendingAuthor] = useState(null)
   const upd = f => e => { setForm(p => ({ ...p, [f]: e.target.value })); setError('') }
 
   const submit = async e => {
@@ -31,7 +33,7 @@ export default function Login({ onSignedIn, onSignup, notice, onForgotPassword }
       }
       if (authorProfile.status === 'pending') {
         await supabase.auth.signOut()
-        setError('Your author application is still under review.')
+        setPendingAuthor(authorProfile)
         return
       }
       if (authorProfile.status === 'rejected') {
@@ -49,6 +51,26 @@ export default function Login({ onSignedIn, onSignup, notice, onForgotPassword }
     } finally {
       setLoading(false)
     }
+  }
+
+  if (pendingAuthor) {
+    return (
+      <AuthLayout onLogin={() => setPendingAuthor(null)}>
+        <section className="auth-card author-signup-card author-signup-success" aria-labelledby="author-pending-title">
+          <img className="auth-card-logo" src={bookBazarMark} alt="Book Bazar" />
+          <p className="auth-kicker">Author Portal</p>
+          <div className="author-signup-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+          </div>
+          <h1 id="author-pending-title">Application Submitted</h1>
+          <p>Your author application for <strong>{pendingAuthor.name || pendingAuthor.penName}</strong> is under review. We&apos;ll reach out to <strong>{pendingAuthor.email}</strong> within 1–2 business days.</p>
+          <button className="auth-submit" type="button" onClick={() => setPendingAuthor(null)}>Back To Sign In</button>
+        </section>
+      </AuthLayout>
+    )
   }
 
   return (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import bookBazarMark from '../../assets/BookBazar logo.svg'
 import API_BASE_URL from '../../config/api'
+import { supabase } from '../../config/supabase'
 import { AuthLayout, AuthCardTopbar } from '../../components/auth/AuthLayout'
 
 const signupSteps = ['Personal Information', 'Writing Profile']
@@ -37,6 +38,7 @@ export default function Signup({ onLogin }) {
   const [verifiedEmail, setVerifiedEmail] = useState('')
   const [otpMessage, setOtpMessage] = useState('')
   const [resendSeconds, setResendSeconds] = useState(0)
+  const [fieldErrors, setFieldErrors] = useState({ penName: '', email: '', phone: '' })
   const otpInputRefs = useRef([])
 
   useEffect(() => {
@@ -118,7 +120,37 @@ export default function Signup({ onLogin }) {
       }
     }
     setForm(current => ({ ...current, [field]: value }))
+    if (field === 'penName' || field === 'email' || field === 'phone') {
+      setFieldErrors(current => ({ ...current, [field]: '' }))
+    }
     setError('')
+  }
+
+  const checkAuthorFieldUnique = async (field, rawValue) => {
+    const val = String(rawValue || '').trim()
+    if (!val) return false
+    if (field === 'penName') {
+      const { data } = await supabase.from('authors').select('id').ilike('pen_name', val).limit(1).maybeSingle()
+      const msg = data ? 'This pen name already exists.' : ''
+      setFieldErrors(current => ({ ...current, penName: msg }))
+      return Boolean(data)
+    }
+    if (field === 'email') {
+      const clean = val.toLowerCase()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return false
+      const { data } = await supabase.from('authors').select('id').eq('email', clean).limit(1).maybeSingle()
+      const msg = data ? 'An author account with this email already exists.' : ''
+      setFieldErrors(current => ({ ...current, email: msg }))
+      return Boolean(data)
+    }
+    if (field === 'phone') {
+      if (!/^\d{10}$/.test(val)) return false
+      const { data } = await supabase.from('authors').select('id').eq('phone', val).limit(1).maybeSingle()
+      const msg = data ? 'This mobile number already exists.' : ''
+      setFieldErrors(current => ({ ...current, phone: msg }))
+      return Boolean(data)
+    }
+    return false
   }
 
   const handleSendEmailOtp = async () => {
@@ -131,6 +163,11 @@ export default function Signup({ onLogin }) {
     setOtpMessage('')
     setOtpSending(true)
     try {
+      const emailExists = await checkAuthorFieldUnique('email', cleanEmail)
+      if (emailExists) {
+        setError('An author account with this email already exists.')
+        return
+      }
       const res = await fetch(`${API_BASE_URL}/auth/send-author-email-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -224,6 +261,10 @@ export default function Signup({ onLogin }) {
       setError('Password Must Be At Least 6 Characters.')
       return
     }
+    if (step === 1 && (fieldErrors.penName || fieldErrors.email || fieldErrors.phone)) {
+      setError(fieldErrors.penName || fieldErrors.email || fieldErrors.phone)
+      return
+    }
     setError('')
     setStep(current => current + 1)
   }
@@ -285,7 +326,7 @@ export default function Signup({ onLogin }) {
             </svg>
           </div>
           <h1 id="author-signup-success-title">Application Submitted</h1>
-          <p>Your author application for <strong>{form.fullName}</strong> is under review. We&apos;ll reach out to <strong>{form.email}</strong> within 2–3 business days.</p>
+          <p>Your author application for <strong>{form.fullName}</strong> is under review. We&apos;ll reach out to <strong>{form.email}</strong> within 1–2 business days.</p>
           <button className="auth-submit" type="button" onClick={onLogin}>Back To Sign In</button>
         </section>
       </AuthLayout>
@@ -325,7 +366,18 @@ export default function Signup({ onLogin }) {
               </label>
               <label className="auth-field">
                 <span>Pen Name <em>*</em></span>
-                <input value={form.penName} onChange={updateField('penName')} placeholder="J.D. Writer" autoComplete="nickname" />
+                <input
+                  value={form.penName}
+                  onChange={updateField('penName')}
+                  onBlur={() => checkAuthorFieldUnique('penName', form.penName)}
+                  placeholder="J.D. Writer"
+                  autoComplete="nickname"
+                />
+                {fieldErrors.penName && (
+                  <small style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                    {fieldErrors.penName}
+                  </small>
+                )}
               </label>
               <label className="auth-field author-signup-email-field">
                 <span>Email Address <em>*</em></span>
@@ -334,6 +386,7 @@ export default function Signup({ onLogin }) {
                     type="email"
                     value={form.email}
                     onChange={updateField('email')}
+                    onBlur={() => checkAuthorFieldUnique('email', form.email)}
                     placeholder="jane@example.com"
                     autoComplete="email"
                     style={{ flex: 1 }}
@@ -356,7 +409,12 @@ export default function Signup({ onLogin }) {
                             : 'Send OTP'}
                   </button>
                 </div>
-                {otpSent && !emailVerified && otpMessage && (
+                {fieldErrors.email && (
+                  <small style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                    {fieldErrors.email}
+                  </small>
+                )}
+                {otpSent && !emailVerified && otpMessage && !fieldErrors.email && (
                   <small style={{ color: '#16a34a', fontWeight: 500, marginTop: '6px', display: 'block' }}>
                     {otpMessage}
                   </small>
@@ -408,7 +466,21 @@ export default function Signup({ onLogin }) {
               </div>
               <label className="auth-field">
                 <span>Phone Number</span>
-                <input type="text" inputMode="numeric" maxLength={10} value={form.phone} onChange={updateField('phone')} placeholder="10-digit phone number" autoComplete="tel-national" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={form.phone}
+                  onChange={updateField('phone')}
+                  onBlur={() => checkAuthorFieldUnique('phone', form.phone)}
+                  placeholder="10-digit phone number"
+                  autoComplete="tel-national"
+                />
+                {fieldErrors.phone && (
+                  <small style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', display: 'block' }}>
+                    {fieldErrors.phone}
+                  </small>
+                )}
               </label>
               <label className="auth-field">
                 <span>Password <em>*</em></span>

@@ -1,4 +1,4 @@
-const { getSupabaseAdmin, getSupabaseAnon } = require('../config/supabase');
+const { getSupabaseAdmin, getSupabaseAnon, findOrCreatePortalAuthUser } = require('../config/supabase');
 const { sendSuccess, sendError } = require('../utils/response');
 const emailService = require('../services/emailService');
 const supabaseStorage = require('../services/supabaseStorage');
@@ -96,29 +96,28 @@ const registerAuthor = async (req, res) => {
       return sendError(res, 409, 'This pen name is already in use. Please choose another one.');
     }
 
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      email: normalizedEmail,
-      password,
-      email_confirm: true,
-      user_metadata: {
-        name: String(name).trim(),
-        role: 'author',
-      },
-    });
-
-    if (authError || !authData?.user) {
-      const msg = authError?.message || 'Unable to create author auth account';
-      const isDuplicate = /already|exists|registered/i.test(msg);
-      return sendError(res, isDuplicate ? 409 : 500, isDuplicate ? 'An author account with this email already exists' : msg);
+    let authResult;
+    try {
+      authResult = await findOrCreatePortalAuthUser(supabase, {
+        email: normalizedEmail,
+        password,
+        metadata: {
+          name: String(name).trim(),
+          role: 'author',
+        },
+      });
+    } catch (authErr) {
+      return sendError(res, 500, authErr.message || 'Unable to create author auth account');
     }
-    createdAuthUserId = authData.user.id;
+    createdAuthUserId = authResult.createdNew ? authResult.authUserId : null;
+    const authUserId = authResult.authUserId;
 
     const authorId = await generateNextAccountId('author');
 
     const { data: author, error: insertError } = await supabase
       .from('authors')
       .insert({
-        auth_user_id: createdAuthUserId,
+        auth_user_id: authUserId,
         author_id: authorId,
         name: String(name).trim(),
         pen_name: normalizedPenName,
@@ -137,7 +136,9 @@ const registerAuthor = async (req, res) => {
       .single();
 
     if (insertError || !author) {
-      await supabase.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      if (createdAuthUserId) {
+        await supabase.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      }
       return sendError(res, 500, insertError?.message || 'Unable to register author');
     }
 
@@ -291,7 +292,9 @@ const registerAuthorByVendor = async (req, res) => {
       .single();
 
     if (insertError || !author) {
-      await supabase.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      if (createdAuthUserId) {
+        await supabase.auth.admin.deleteUser(createdAuthUserId).catch(() => {});
+      }
       return sendError(res, 500, insertError?.message || 'Unable to register author');
     }
 

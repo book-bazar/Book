@@ -29,8 +29,11 @@ export default function App() {
         const profile = await fetchAuthorProfile(session.user)
         if (!active) return
         if (profile && profile.status === 'approved') {
+          localStorage.setItem('authorUser', JSON.stringify(profile))
           setAuthor(profile)
         } else {
+          localStorage.removeItem('authorToken')
+          localStorage.removeItem('authorUser')
           setAuthor(null)
         }
       } catch {
@@ -44,6 +47,8 @@ export default function App() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
+        localStorage.removeItem('authorToken')
+        localStorage.removeItem('authorUser')
         if (active) setAuthor(null)
         return
       }
@@ -52,9 +57,24 @@ export default function App() {
       }
     })
 
+    const recheckSession = () => {
+      supabase.auth.getSession().then(({ data }) => {
+        syncSession(data?.session || null)
+      })
+    }
+
+    const channel = supabase
+      .channel('author-db-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'authors' }, recheckSession)
+      .subscribe()
+
+    window.addEventListener('focus', recheckSession)
+
     return () => {
       active = false
       subscription.unsubscribe()
+      window.removeEventListener('focus', recheckSession)
+      supabase.removeChannel(channel)
     }
   }, [])
 

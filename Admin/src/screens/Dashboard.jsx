@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { supabase } from '../config/supabase'
 import { adminNavigationItems, adminModuleOptions, isPrimaryAdmin } from '../constants'
 import TopNavbar from './components/TopNavbar'
 import DashboardHome from './DashboardHome'
@@ -58,6 +59,8 @@ export default function Dashboard({ onLogout }) {
   }
 
   const [adminUserVersion, setAdminUserVersion] = useState(0)
+  const [dbSyncVersion, setDbSyncVersion] = useState(0)
+  const syncTimeoutRef = useRef(null)
 
   useEffect(() => {
     const handleUpdate = () => setAdminUserVersion((v) => v + 1)
@@ -66,6 +69,27 @@ export default function Dashboard({ onLogout }) {
     return () => {
       window.removeEventListener('adminUserUpdated', handleUpdate)
       window.removeEventListener('storage', handleUpdate)
+    }
+  }, [])
+
+  useEffect(() => {
+    const scheduleSync = () => {
+      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current)
+      syncTimeoutRef.current = setTimeout(() => {
+        setDbSyncVersion((v) => v + 1)
+      }, 400)
+    }
+
+    const channel = supabase
+      .channel('admin-db-live-sync')
+      .on('postgres_changes', { event: '*', schema: 'public' }, scheduleSync)
+      .subscribe()
+
+    window.addEventListener('focus', scheduleSync)
+    return () => {
+      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current)
+      window.removeEventListener('focus', scheduleSync)
+      supabase.removeChannel(channel)
     }
   }, [])
 
@@ -126,34 +150,35 @@ export default function Dashboard({ onLogout }) {
           />
         ) : activePage === 'Books' ? (
           <BooksPage
+            key={`books-${dbSyncVersion}`}
             onNavigateToUpload={handleNavigateToUpload}
           />
         ) : activePage === 'Subscribers' ? (
-          <CustomersPage initialTab="Subscribers" />
+          <CustomersPage key={`subs-${dbSyncVersion}`} initialTab="Subscribers" />
         ) : activePage === 'Customers' ? (
-          <CustomersPage />
+          <CustomersPage key={`cust-${dbSyncVersion}`} />
         ) : activePage === 'Discounts' || activePage === 'Discount Codes' ? (
-          <DiscountCodesPage />
+          <DiscountCodesPage key={`disc-${dbSyncVersion}`} />
         ) : activePage === 'Live Streaming' ? (
           <LiveStreamingPage />
         ) : activePage === 'Help & Support' ? (
-          <HelpSupportPage />
+          <HelpSupportPage key={`help-${dbSyncVersion}`} />
         ) : activePage === 'Ratings & Reviews' ? (
-          <RatingsReviewsPage />
+          <RatingsReviewsPage key={`rev-${dbSyncVersion}`} />
         ) : activePage === 'Notification' || activePage === 'Notifications' ? (
-          <NotificationPage />
+          <NotificationPage key={`notif-${dbSyncVersion}`} />
         ) : activePage === 'Settings' ? (
           <SettingsPage key={settingsInitialTab} initialTab={settingsInitialTab} onNavigate={handleTopNavSelect} />
         ) : activePage === 'Admin Users' ? (
-          <AdminUsersPage />
+          <AdminUsersPage key={`admins-${dbSyncVersion}`} />
         ) : activePage === 'Vendors' ? (
-          <VendorsPage />
+          <VendorsPage key={`vendors-${dbSyncVersion}`} />
         ) : activePage === 'Authors' ? (
-          <AuthorsPage />
+          <AuthorsPage key={`authors-${dbSyncVersion}`} />
         ) : activePage === 'Community' ? (
-          <CommunityPage />
+          <CommunityPage key={`comm-${dbSyncVersion}`} />
         ) : (
-          <DashboardHome />
+          <DashboardHome key={`home-${dbSyncVersion}`} />
         )}
       </div>
     </div>
