@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../config/supabase'
 import { mapVendorRow } from '../../services/vendorService'
+import HelpSupportModal from '../../components/common/HelpSupportModal'
 
 const createProfileForm = vendor => ({
   storeName: vendor?.storeName || '',
@@ -21,6 +22,7 @@ function ProfileScreen({ vendor, onVendorUpdated }) {
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [supportOpen, setSupportOpen] = useState(false)
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState('')
   const [photoError, setPhotoError] = useState('')
@@ -179,28 +181,38 @@ function ProfileScreen({ vendor, onVendorUpdated }) {
     <div className="vd-page">
       <div className="vd-page-header"><div><h1>Profile</h1><p>Manage your publisher and account details</p></div></div>
       <div className="vd-profile-grid">
-        <div className="vd-profile-sidebar">
-          <div className="vd-profile-avatar-big">
-            {(photoPreview || profilePhoto)
-              ? <img src={photoPreview || profilePhoto} alt="Vendor profile" />
-              : initials}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div className="vd-profile-sidebar">
+            <div className="vd-profile-avatar-big">
+              {(photoPreview || profilePhoto)
+                ? <img src={photoPreview || profilePhoto} alt="Vendor profile" />
+                : initials}
+            </div>
+            {isEditing && (
+              <>
+                <label className="vd-profile-photo-select">
+                  {photoFile ? 'Choose a different photo' : 'Add profile photo'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectPhoto} disabled={isUploadingPhoto} />
+                </label>
+                {photoFile && (
+                  <button className="vd-profile-photo-upload" type="button" onClick={uploadPhoto} disabled={isUploadingPhoto}>
+                    {isUploadingPhoto ? 'Uploading…' : 'Upload Photo'}
+                  </button>
+                )}
+                {photoError && <p className="form-message form-message--error vd-profile-photo-error" role="alert">{photoError}</p>}
+              </>
+            )}
+            <strong>{form.storeName || 'My Store'}</strong>
+            <span className={`vd-badge vd-badge--${statusColor}`} style={{ marginTop: 8 }}>{statusLabel}</span>
           </div>
-          {isEditing && (
-            <>
-              <label className="vd-profile-photo-select">
-                {photoFile ? 'Choose a different photo' : 'Add profile photo'}
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectPhoto} disabled={isUploadingPhoto} />
-              </label>
-              {photoFile && (
-                <button className="vd-profile-photo-upload" type="button" onClick={uploadPhoto} disabled={isUploadingPhoto}>
-                  {isUploadingPhoto ? 'Uploading…' : 'Upload Photo'}
-                </button>
-              )}
-              {photoError && <p className="form-message form-message--error vd-profile-photo-error" role="alert">{photoError}</p>}
-            </>
-          )}
-          <strong>{form.storeName || 'My Store'}</strong>
-          <span className={`vd-badge vd-badge--${statusColor}`} style={{ marginTop: 8 }}>{statusLabel}</span>
+          <button
+            type="button"
+            className="vd-save-btn"
+            onClick={() => setSupportOpen(true)}
+            style={{ width: '100%', justifyContent: 'center', height: '42px', borderRadius: '10px' }}
+          >
+            Help &amp; Support
+          </button>
         </div>
         <form className="vd-profile-form" onSubmit={save}>
           <div className="vd-profile-form-heading">
@@ -266,6 +278,15 @@ function ProfileScreen({ vendor, onVendorUpdated }) {
           {saved && <p className="form-message form-message--success" role="status">Profile saved successfully.</p>}
         </form>
       </div>
+      <HelpSupportModal
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        accessKey="c6595a7a-36bc-4241-8435-c145f220a684"
+        portalLabel="Vendor Portal"
+        defaultName={form.ownerName || form.storeName}
+        defaultEmail={form.email}
+        defaultPhone={form.phone}
+      />
     </div>
   )
 }

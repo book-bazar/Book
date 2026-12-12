@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, normalizeAuthor } from '../../config/supabase'
+import HelpSupportModal from '../../components/common/HelpSupportModal'
 
 const createProfileForm = author => ({
   name: author?.name || '',
@@ -31,6 +32,7 @@ export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [supportOpen, setSupportOpen] = useState(false)
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState('')
   const [photoError, setPhotoError] = useState('')
@@ -173,28 +175,38 @@ export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
         <div><h1>Profile</h1><p>Manage your author account and public profile</p></div>
       </div>
       <div className="ad-profile-grid">
-        <div className="ad-profile-sidebar">
-          <div className="ad-profile-avatar-big">
-            {(photoPreview || profilePhoto)
-              ? <img src={photoPreview || profilePhoto} alt="Author profile" />
-              : initials}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div className="ad-profile-sidebar">
+            <div className="ad-profile-avatar-big">
+              {(photoPreview || profilePhoto)
+                ? <img src={photoPreview || profilePhoto} alt="Author profile" />
+                : initials}
+            </div>
+            {isEditing && (
+              <>
+                <label className="ad-profile-photo-select">
+                  {photoFile ? 'Choose a different photo' : 'Add profile photo'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectPhoto} disabled={isUploadingPhoto} />
+                </label>
+                {photoFile && (
+                  <button className="ad-profile-photo-upload" type="button" onClick={uploadPhoto} disabled={isUploadingPhoto}>
+                    {isUploadingPhoto ? 'Uploading…' : 'Upload Photo'}
+                  </button>
+                )}
+                {photoError && <p className="form-message form-message--error ad-profile-photo-error" role="alert">{photoError}</p>}
+              </>
+            )}
+            <strong>{form.name || 'Author Name'}</strong>
+            <span className={`ad-badge ad-badge--${status === 'approved' ? 'green' : 'orange'}`} style={{ marginTop: 8 }}>{statusLabel}</span>
           </div>
-          {isEditing && (
-            <>
-              <label className="ad-profile-photo-select">
-                {photoFile ? 'Choose a different photo' : 'Add profile photo'}
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={selectPhoto} disabled={isUploadingPhoto} />
-              </label>
-              {photoFile && (
-                <button className="ad-profile-photo-upload" type="button" onClick={uploadPhoto} disabled={isUploadingPhoto}>
-                  {isUploadingPhoto ? 'Uploading…' : 'Upload Photo'}
-                </button>
-              )}
-              {photoError && <p className="form-message form-message--error ad-profile-photo-error" role="alert">{photoError}</p>}
-            </>
-          )}
-          <strong>{form.name || 'Author Name'}</strong>
-          <span className={`ad-badge ad-badge--${status === 'approved' ? 'green' : 'orange'}`} style={{ marginTop: 8 }}>{statusLabel}</span>
+          <button
+            type="button"
+            className="ad-save-btn"
+            onClick={() => setSupportOpen(true)}
+            style={{ width: '100%', justifyContent: 'center', height: '42px', borderRadius: '10px' }}
+          >
+            Help &amp; Support
+          </button>
         </div>
         <form className="ad-profile-form" onSubmit={saveProfile}>
           <div className="ad-profile-form-heading">
@@ -258,6 +270,15 @@ export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
           {saved && <p className="form-message form-message--success" role="status">Profile saved successfully.</p>}
         </form>
       </div>
+      <HelpSupportModal
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        accessKey="93684928-3158-4e7f-a1a9-42836215d0f9"
+        portalLabel="Author Portal"
+        defaultName={form.name}
+        defaultEmail={form.email}
+        defaultPhone={form.phone}
+      />
     </div>
   )
 }

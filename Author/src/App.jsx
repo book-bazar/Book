@@ -8,14 +8,19 @@ import ForgotPasswordScreen from './screens/auth/ForgotPasswordScreen'
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true)
+  const [splashMode] = useState(() => (sessionStorage.getItem('bb_author_intro_seen') ? 'loader' : 'video'))
   const [view, setView] = useState('login')
   const [notice, setNotice] = useState('')
   const [author, setAuthor] = useState(null)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowSplash(false), 2200)
+    const duration = splashMode === 'video' ? 4000 : 1000
+    const timer = window.setTimeout(() => {
+      sessionStorage.setItem('bb_author_intro_seen', '1')
+      setShowSplash(false)
+    }, duration)
     return () => window.clearTimeout(timer)
-  }, [])
+  }, [splashMode])
 
   useEffect(() => {
     let active = true
@@ -78,7 +83,7 @@ export default function App() {
     }
   }, [])
 
-  if (showSplash) return <SplashScreen />
+  if (showSplash) return <SplashScreen mode={splashMode} />
   if (author) return <DashboardScreen author={author} onAuthorUpdated={setAuthor} onLogout={async () => {
     await supabase.auth.signOut()
     localStorage.removeItem('authorToken')

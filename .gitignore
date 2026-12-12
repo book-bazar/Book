@@ -12,6 +12,7 @@ Customer_App/vendor/bundle/
 .env.*.local
 !**/.env.example
 !.env.example
+PROJECT_SETUP_BACKUP.md
 
 # Build outputs
 dist/

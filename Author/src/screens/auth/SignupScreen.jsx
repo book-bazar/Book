@@ -422,8 +422,8 @@ export default function Signup({ onLogin }) {
               </label>
               <div className="auth-field">
                 <span>Email Verification OTP (6-Digit) <em>*</em></span>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', gap: '6px', flex: 1 }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '6px', flex: '1 1 220px', minWidth: 0 }}>
                     {[0, 1, 2, 3, 4, 5].map(index => (
                       <input
                         key={index}
@@ -438,7 +438,9 @@ export default function Signup({ onLogin }) {
                         disabled={emailVerified}
                         aria-label={`OTP digit ${index + 1}`}
                         style={{
-                          width: '42px',
+                          flex: '1 1 34px',
+                          minWidth: '34px',
+                          maxWidth: '42px',
                           height: '44px',
                           padding: 0,
                           textAlign: 'center',

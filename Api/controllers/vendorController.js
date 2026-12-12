@@ -382,6 +382,8 @@ const approveVendor = async (req, res) => {
         email: vendor.email,
         name: vendor.owner_name,
         accountType: 'vendor',
+        storeName: vendor.store_name,
+        accountId: vendor.vendor_id,
       });
       notificationSent = !result.dummy;
     } catch (emailError) {

@@ -84,9 +84,9 @@ const TOP_NAVBAR_CSS = `
   gap: 7px;
 }
 .top-nav-brand-title {
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
-  color: #1a2e16;
+  color: #54ae44;
   letter-spacing: -0.3px;
 }
 .top-nav-brand-badge {
@@ -95,9 +95,135 @@ const TOP_NAVBAR_CSS = `
   padding: 2px 6px;
   border-radius: 4px;
   background: #eaf7e7;
-  color: #2e6924;
+  color: #000000;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+}
+
+.top-nav-menu-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #d4ebd0;
+  background: #f5fbf4;
+  color: #2e6924;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.top-nav-menu-btn:hover {
+  background: #eaf7e7;
+  border-color: #54ae44;
+}
+
+/* Left-Side Navigation Sidebar */
+.left-side-nav {
+  position: fixed;
+  top: var(--top-nav-height, 64px);
+  left: 0;
+  bottom: 0;
+  width: 240px;
+  background: #ffffff;
+  border-right: 1px solid #e2ebe0;
+  box-shadow: 4px 0 18px rgba(26, 46, 22, 0.05);
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 950;
+  overflow-y: auto;
+  transform: translateX(0);
+  transition: transform 0.22s ease;
+  box-sizing: border-box;
+}
+.left-side-nav.is-closed {
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.left-side-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #324634;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.left-side-nav-item:hover {
+  background: #f2f9f0;
+  color: #2e6924;
+}
+.left-side-nav-item.active {
+  background: #54ae44;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(84, 174, 68, 0.24);
+}
+.left-side-nav-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.left-side-nav-item-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.left-side-nav-backdrop {
+  position: fixed;
+  top: var(--top-nav-height, 64px);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(18, 30, 16, 0.35);
+  z-index: 940;
+}
+
+@media (max-width: 640px) {
+  .top-nav-header {
+    padding: 0 12px;
+  }
+  .top-nav-bar-inner {
+    gap: 8px;
+  }
+  .top-nav-brand-left-wrap {
+    gap: 10px !important;
+  }
+  .top-nav-brand-title {
+    font-size: 17px;
+  }
+  .top-nav-brand-badge {
+    display: none;
+  }
+  .top-nav-logo-badge {
+    width: 34px;
+    height: 34px;
+  }
+  .top-nav-menu-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .top-nav-user-info {
+    display: none;
+  }
+  .top-nav-dropdown-menu,
+  .top-nav-profile-dropdown {
+    max-width: calc(100vw - 24px);
+    right: 0;
+  }
 }
 
 /* Center Slider */
@@ -538,7 +664,16 @@ const TOP_NAVBAR_CSS = `
 }
 `
 
-export default function TopNavbar({ navigation, activePage, onSelectPage, onLogout, vendor }) {
+export default function TopNavbar({
+  navigation = [],
+  activePage,
+  onSelectPage,
+  onLogout,
+  vendor,
+  sidebarOpen = true,
+  isMobile = false,
+  onToggleSidebar,
+}) {
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -658,82 +793,45 @@ export default function TopNavbar({ navigation, activePage, onSelectPage, onLogo
   }, [])
 
   return (
-    <header className="top-nav-header">
-      <style dangerouslySetInnerHTML={{ __html: TOP_NAVBAR_CSS }} />
-      <div className="top-nav-bar-inner">
-        {/* Left: Brand */}
-        <button
-          type="button"
-          className="top-nav-brand"
-          onClick={() => onSelectPage('Dashboard')}
-          aria-label="Go to Dashboard"
-        >
-          <div className="top-nav-logo-badge">
-            <img src={bookBazarLogoSvg} alt="BookBazar Logo" className="top-nav-logo-img" />
-          </div>
-          <div className="top-nav-brand-info">
-            <span className="top-nav-brand-title">BookBazar</span>
-            <span className="top-nav-brand-badge">VENDOR</span>
-          </div>
-        </button>
+    <>
+      <header className="top-nav-header">
+        <style dangerouslySetInnerHTML={{ __html: TOP_NAVBAR_CSS }} />
+        <div className="top-nav-bar-inner">
+          {/* Left: 3-lines Menu + Logo + BookBazar + VENDOR */}
+          <div className="top-nav-brand-left-wrap" style={{ display: 'inline-flex', alignItems: 'center', gap: '20px' }}>
+            <button
+              type="button"
+              className="top-nav-menu-btn"
+              onClick={onToggleSidebar}
+              aria-label={sidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={sidebarOpen}
+              title={sidebarOpen ? 'Close menu' : 'Open menu'}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="18" x2="20" y2="18" />
+              </svg>
+            </button>
 
-        {/* Center: Slider */}
-        <div className="top-nav-slider-container">
-          <button
-            type="button"
-            className="top-nav-arrow"
-            onClick={() => trackRef.current?.scrollBy({ left: -220, behavior: 'smooth' })}
-            disabled={!canScrollLeft}
-            aria-label="Scroll options left"
-          >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </button>
-
-          <div
-            className="top-nav-track"
-            ref={trackRef}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-          >
-            {navigation.map(([icon, label]) => {
-              const isActive = activePage === label
-              return (
-                <button
-                  key={label}
-                  ref={isActive ? activeItemRef : null}
-                  type="button"
-                  className={`top-nav-item ${isActive ? 'active' : ''}`}
-                  onClick={() => handleItemClick(label)}
-                  title={label}
-                >
-                  <span className="top-nav-item-icon">
-                    <Icon name={icon} />
-                  </span>
-                  <span className="top-nav-item-label">{label}</span>
-                </button>
-              )
-            })}
+            <button
+              type="button"
+              className="top-nav-brand"
+              onClick={() => onSelectPage('Dashboard')}
+              aria-label="Go to Dashboard"
+            >
+              <div className="top-nav-logo-badge">
+                <img src={bookBazarLogoSvg} alt="BookBazar Logo" className="top-nav-logo-img" />
+              </div>
+              <div className="top-nav-brand-info">
+                <span className="top-nav-brand-title">BookBazar</span>
+                <span className="top-nav-brand-badge">VENDOR</span>
+              </div>
+            </button>
           </div>
 
-          <button
-            type="button"
-            className="top-nav-arrow"
-            onClick={() => trackRef.current?.scrollBy({ left: 220, behavior: 'smooth' })}
-            disabled={!canScrollRight}
-            aria-label="Scroll options right"
-          >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Right: Notifications & Profile Pill */}
-        <div className="top-nav-right">
+          {/* Right: Notifications & Profile Pill */}
+          <div className="top-nav-right">
           <div className="top-nav-notification-wrap" ref={notifRef}>
             <button
               type="button"
@@ -798,17 +896,6 @@ export default function TopNavbar({ navigation, activePage, onSelectPage, onLogo
                   <strong>{storeName}</strong>
                   <small>{storeEmail}</small>
                 </div>
-                <button
-                  type="button"
-                  className="profile-menu-item"
-                  onClick={() => {
-                    setProfileOpen(false)
-                    onSelectPage('Profile')
-                  }}
-                >
-                  <Icon name="profile" />
-                  <span>My Profile</span>
-                </button>
                 <div className="profile-menu-divider" />
                 <button
                   type="button"
@@ -819,13 +906,58 @@ export default function TopNavbar({ navigation, activePage, onSelectPage, onLogo
                   }}
                 >
                   <Icon name="logout" />
-                  <span>Sign Out</span>
+                  <span>Logout</span>
                 </button>
               </div>
             )}
           </div>
         </div>
-      </div>
-    </header>
+        </div>
+      </header>
+
+      {isMobile && sidebarOpen && (
+        <div
+          className="left-side-nav-backdrop"
+          onClick={onToggleSidebar}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`left-side-nav ${sidebarOpen ? '' : 'is-closed'}`} aria-label="Vendor navigation">
+        {navigation.map(([icon, label]) => {
+          const isActive = activePage === label
+          return (
+            <button
+              key={label}
+              type="button"
+              className={`left-side-nav-item ${isActive ? 'active' : ''}`}
+              onClick={() => onSelectPage(label)}
+            >
+              <span className="left-side-nav-item-icon">
+                <Icon name={icon} />
+              </span>
+              <span>{label}</span>
+            </button>
+          )
+        })}
+        <div style={{ marginTop: 'auto', borderTop: '1px solid #eef3ed', paddingTop: '12px' }}>
+          <div style={{ padding: '6px 14px 10px' }}>
+            <strong style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#1a2e16', lineHeight: 1.3 }}>{storeName}</strong>
+            <small style={{ display: 'block', fontSize: '12px', color: '#68746b', marginTop: '2px', wordBreak: 'break-all' }}>{storeEmail}</small>
+          </div>
+          <button
+            type="button"
+            className="left-side-nav-item"
+            onClick={onLogout}
+            style={{ color: '#c0392b' }}
+          >
+            <span className="left-side-nav-item-icon">
+              <Icon name="logout" />
+            </span>
+            <span>Logout</span>
+          </button>
+        </div>
+      </aside>
+    </>
   )
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../config/supabase'
+import { approveAccountViaApi } from '../utils/approvalApi'
 import Icon from './components/Icon'
 import { avatarColor, getInitials } from './CustomersPage'
 import { BOOKS_PAGE_CSS } from './BooksPage'
@@ -705,10 +706,22 @@ export default function AuthorsPage() {
     setSelectedAuthor((prev) => (prev && prev._id === authorId ? { ...prev, status: newStatus } : prev))
 
     try {
-      await supabase
-        .from('authors')
-        .update({ status: newStatus })
-        .eq('id', authorId)
+      if (action === 'approve') {
+        try {
+          await approveAccountViaApi('author', authorId)
+        } catch (apiError) {
+          console.warn('Approval API fallback to Supabase:', apiError?.message)
+          await supabase
+            .from('authors')
+            .update({ status: newStatus })
+            .eq('id', authorId)
+        }
+      } else {
+        await supabase
+          .from('authors')
+          .update({ status: newStatus })
+          .eq('id', authorId)
+      }
     } catch {
       // optimistic state preserved
     } finally {
@@ -742,6 +755,14 @@ export default function AuthorsPage() {
         throw new Error(error.message || 'Failed to update author')
       }
 
+      if (nextStatus === 'approved' && selectedAuthor?.status !== 'approved') {
+        try {
+          await approveAccountViaApi('author', targetId)
+        } catch (apiError) {
+          console.warn('Welcome email could not be sent:', apiError?.message)
+        }
+      }
+
       const updatedFields = {
         ...formData,
         status: nextStatus,
@@ -771,10 +792,16 @@ export default function AuthorsPage() {
     )
 
     try {
-      await supabase
-        .from('authors')
-        .update({ status: 'approved' })
-        .in('id', idsToUpdate)
+      const results = await Promise.allSettled(
+        idsToUpdate.map((id) => approveAccountViaApi('author', id))
+      )
+      const failedIds = idsToUpdate.filter((_, index) => results[index]?.status === 'rejected')
+      if (failedIds.length > 0) {
+        await supabase
+          .from('authors')
+          .update({ status: 'approved' })
+          .in('id', failedIds)
+      }
       setSelectedIds([])
     } catch (error) {
       console.error('Batch approve error:', error)

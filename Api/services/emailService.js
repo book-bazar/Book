@@ -146,23 +146,155 @@ const escapeHtml = value => String(value || '').replace(/[&<>"']/g, character =>
   "'": '&#39;',
 })[character]);
 
-const sendApplicationApprovedEmail = async ({ email, name, accountType }) => {
+const sendApplicationApprovedEmail = async ({
+  email,
+  name,
+  accountType,
+  penName,
+  storeName,
+  accountId,
+}) => {
   if (process.env.SMTP_DUMMY_MODE === 'true') {
     console.info('[Email Service] SMTP dummy mode active; approval email was not sent.');
     return { dummy: true };
   }
 
-  const accountLabel = accountType === 'author' ? 'Author' : 'Vendor';
-  const greetingName = escapeHtml(name) || accountLabel;
-  const subject = 'BookBazar - Application Approved';
-  const text = `Hello ${name || accountLabel}, your BookBazar ${accountLabel.toLowerCase()} application has been processed successfully and approved. You can now sign in to your ${accountLabel.toLowerCase()} account.`;
+  const isAuthor = accountType === 'author';
+  const accountLabel = isAuthor ? 'Author' : 'Vendor';
+  const rawName = String(name || accountLabel).trim();
+  const greetingName = escapeHtml(rawName);
+  const displayEntity = isAuthor ? String(penName || '').trim() : String(storeName || '').trim();
+  const subject = isAuthor
+    ? 'Welcome to BookBazar — Author Application Approved!'
+    : 'Welcome to BookBazar — Vendor Application Approved!';
+
+  const nextSteps = isAuthor
+    ? [
+        'Sign in to your BookBazar Author Portal using your registered email and password.',
+        'Set up your author profile, upload manuscripts & cover art, and publish your titles.',
+        'Track reader engagement, book sales, and royalty insights directly from your dashboard.',
+      ]
+    : [
+        'Sign in to your BookBazar Vendor Portal using your registered email and password.',
+        'Add your book catalog, manage stock availability, and keep pricing up to date.',
+        'Monitor customer orders, fulfillment progress, and store analytics in real time.',
+      ];
+
+  const text = [
+    `Dear ${rawName},`,
+    '',
+    `Welcome to BookBazar!`,
+    '',
+    `We are pleased to inform you that your ${accountLabel.toLowerCase()} verification application has been processed successfully and approved by our administration team.`,
+    displayEntity ? `${isAuthor ? 'Pen Name' : 'Store Name'}: ${displayEntity}` : null,
+    accountId ? `${accountLabel} ID: ${accountId}` : null,
+    '',
+    'What you can do next:',
+    ...nextSteps.map((step, idx) => `${idx + 1}. ${step}`),
+    '',
+    'Thank you for partnering with BookBazar. We look forward to growing with you!',
+    '',
+    'Warm regards,',
+    'The BookBazar Onboarding Team',
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
+
+  const detailRows = [
+    `<tr>
+      <td style="padding:8px 0;color:#5b6b5e;font-size:13px;font-weight:600">Account Type</td>
+      <td style="padding:8px 0;color:#1a2e16;font-size:13px;font-weight:700;text-align:right">${accountLabel} Partner</td>
+    </tr>`,
+    displayEntity
+      ? `<tr>
+      <td style="padding:8px 0;border-top:1px solid #e3efe0;color:#5b6b5e;font-size:13px;font-weight:600">${isAuthor ? 'Pen Name' : 'Store Name'}</td>
+      <td style="padding:8px 0;border-top:1px solid #e3efe0;color:#1a2e16;font-size:13px;font-weight:700;text-align:right">${escapeHtml(displayEntity)}</td>
+    </tr>`
+      : '',
+    accountId
+      ? `<tr>
+      <td style="padding:8px 0;border-top:1px solid #e3efe0;color:#5b6b5e;font-size:13px;font-weight:600">${accountLabel} ID</td>
+      <td style="padding:8px 0;border-top:1px solid #e3efe0;color:#1a2e16;font-size:13px;font-weight:700;text-align:right">${escapeHtml(accountId)}</td>
+    </tr>`
+      : '',
+    `<tr>
+      <td style="padding:8px 0;border-top:1px solid #e3efe0;color:#5b6b5e;font-size:13px;font-weight:600">Verification Status</td>
+      <td style="padding:8px 0;border-top:1px solid #e3efe0;text-align:right">
+        <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e5f6e2;color:#2e6924;font-size:12px;font-weight:700">Approved &amp; Active</span>
+      </td>
+    </tr>`,
+  ].join('');
+
+  const stepItemsHtml = nextSteps
+    .map(
+      (step, idx) => `
+      <tr>
+        <td style="padding:7px 0;vertical-align:top;width:28px">
+          <span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:999px;background:#54ae44;color:#ffffff;font-size:12px;font-weight:700">${idx + 1}</span>
+        </td>
+        <td style="padding:7px 0 7px 10px;color:#334236;font-size:14px;line-height:1.55">${escapeHtml(step)}</td>
+      </tr>`
+    )
+    .join('');
+
   const html = `
-    <div style="margin:0;background:#f5f7f2;padding:32px 16px;font-family:Arial,sans-serif;color:#263128">
-      <div style="max-width:520px;margin:auto;background:#ffffff;border:1px solid #e3eae2;border-radius:12px;padding:32px">
-        <h1 style="margin:0 0 20px;color:#426345;font-size:26px">BookBazar</h1>
-        <p style="font-size:16px;line-height:1.5">Hello ${greetingName},</p>
-        <p style="font-size:16px;line-height:1.5">Your ${accountLabel.toLowerCase()} application has been processed successfully and approved.</p>
-        <p style="font-size:14px;line-height:1.5;color:#68746b">You can now sign in to your ${accountLabel.toLowerCase()} account. Welcome to BookBazar!</p>
+    <div style="margin:0;background:#f4f8f3;padding:32px 16px;font-family:'Segoe UI',Arial,sans-serif;color:#263128">
+      <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #dcebd8;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(26,46,22,0.08)">
+        <!-- Header Banner -->
+        <div style="background:linear-gradient(135deg,#2e6924 0%,#54ae44 100%);padding:30px 32px;text-align:left;color:#ffffff">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,0.18);margin-bottom:14px">
+            Account Verified &amp; Approved
+          </div>
+          <h1 style="margin:0 0 6px;font-size:28px;font-weight:800;letter-spacing:-0.4px;color:#ffffff">BookBazar</h1>
+          <p style="margin:0;font-size:15px;color:#eaf7e7;font-weight:500">
+            ${isAuthor ? 'Welcome to the BookBazar Author Community' : 'Welcome to the BookBazar Vendor Network'}
+          </p>
+        </div>
+
+        <!-- Body -->
+        <div style="padding:32px">
+          <p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#1a2e16">Dear ${greetingName},</p>
+          <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#334236">
+            Congratulations! We are delighted to inform you that your <strong>${accountLabel}</strong> application has been reviewed and approved by the BookBazar verification team.
+          </p>
+          <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#334236">
+            ${
+              isAuthor
+                ? 'Your creative voice matters to us. You now have full access to publish your books, connect with readers, and grow your readership across BookBazar.'
+                : 'We are excited to have your store on board. You now have full access to list your catalog, reach book lovers everywhere, and manage orders seamlessly.'
+            }
+          </p>
+
+          <!-- Account Summary Card -->
+          <div style="background:#f6fbf5;border:1px solid #d4ebd0;border-radius:12px;padding:18px 20px;margin-bottom:24px">
+            <div style="font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#2e6924;margin-bottom:10px">
+              Account Summary
+            </div>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">
+              ${detailRows}
+            </table>
+          </div>
+
+          <!-- Next Steps -->
+          <div style="margin-bottom:26px">
+            <div style="font-size:14px;font-weight:700;color:#1a2e16;margin-bottom:10px">Getting Started</div>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">
+              ${stepItemsHtml}
+            </table>
+          </div>
+
+          <!-- Sign-off -->
+          <div style="border-top:1px solid #e8f0e6;padding-top:20px">
+            <p style="margin:0 0 6px;font-size:14px;color:#334236">Thank you for choosing BookBazar. We wish you tremendous success ahead!</p>
+            <p style="margin:14px 0 2px;font-size:14px;color:#5b6b5e">Warm regards,</p>
+            <p style="margin:0;font-size:15px;font-weight:700;color:#2e6924">The BookBazar Onboarding Team</p>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="background:#f8fbf7;border-top:1px solid #e8f0e6;padding:16px 32px;text-align:center;font-size:12px;color:#748477">
+          Need assistance? Reach out anytime via the <strong>Help &amp; Support</strong> section in your ${accountLabel} Portal.
+        </div>
       </div>
     </div>
   `;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../config/supabase'
 import Stat from '../../components/common/Stat'
 import Icon from '../../components/common/Icon'
+import DashboardDateFilter from '../../components/common/DashboardDateFilter'
 
 /* ── Unified Multi-Period Vendor Analytics Dataset ── */
 const EMPTY_ANALYTICS = {
@@ -10,7 +11,7 @@ const EMPTY_ANALYTICS = {
   pieChart: { totalSold: 0, slices: [] },
 }
 const TIMEFRAME_DATA = Object.fromEntries(
-  Object.entries({ Weekly: 'Last 7 Days', Monthly: 'Last 4 Weeks', '6 Months': 'Past 6 Months', Yearly: 'Yearly' })
+  Object.entries({ Today: 'Today', 'This Week': 'This Week', 'This Month': 'This Month', All: 'All Time', Custom: 'Custom Range' })
     .map(([key, periodLabel]) => [key, { label: periodLabel, periodLabel, ...EMPTY_ANALYTICS }])
 )
 
@@ -1045,8 +1046,8 @@ const DASHBOARD_CSS = `
 export default function DashboardScreen({ vendor, onNavigate }) {
   const [bookCount, setBookCount] = useState(0)
   const [statsError, setStatsError] = useState('')
-  const [timeframe, setTimeframe] = useState('Weekly')
-  const [metric, setMetric] = useState('revenue')
+  const [timeframe, setTimeframe] = useState('Today')
+  const [customRange, setCustomRange] = useState({ start: '', end: '' })
 
   // Fetch store catalog count dynamically from Supabase
   useEffect(() => {
@@ -1077,7 +1078,7 @@ export default function DashboardScreen({ vendor, onNavigate }) {
     return () => { isMounted = false }
   }, [vendor?._id, vendor?.id, vendor?.storeName, vendor?.vendorId])
 
-  const currentData = TIMEFRAME_DATA[timeframe] || TIMEFRAME_DATA.Weekly
+  const currentData = TIMEFRAME_DATA[timeframe] || TIMEFRAME_DATA.Today
 
   const recentOrders = []
 
@@ -1095,55 +1096,12 @@ export default function DashboardScreen({ vendor, onNavigate }) {
 
         {/* Single Filter Controller: Controls All 3 Visualizations */}
         <div className="dashboard-modern-actions">
-          <button
-            type="button"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '7px',
-              background: '#54ae44',
-              color: '#ffffff',
-              border: 'none',
-              padding: '0 18px',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.86rem',
-              cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(84, 174, 68, 0.25)',
-              height: '36px',
-            }}
-            onClick={() => onNavigate && onNavigate('Uploads')}
-          >
-            <Icon name="upload" />
-            <span>Upload Book</span>
-          </button>
-          <div className="sales-select-wrap">
-            <select
-              className="sales-dropdown-select"
-              value={timeframe}
-              onChange={(e) => setTimeframe(e.target.value)}
-              aria-label="Filter analytics period for all charts"
-              title="Select timeframe for all charts"
-            >
-              <option value="Weekly">Weekly (Last 7 Days)</option>
-              <option value="Monthly">Monthly (Last 4 Weeks)</option>
-              <option value="6 Months">Past 6 Months</option>
-              <option value="Yearly">Yearly</option>
-            </select>
-          </div>
-
-          <div className="sales-select-wrap">
-            <select
-              className="sales-dropdown-select"
-              value={metric}
-              onChange={(e) => setMetric(e.target.value)}
-              aria-label="Filter metric"
-              title="Select metric"
-            >
-              <option value="revenue">Revenue (₹)</option>
-              <option value="copies">Orders (Units)</option>
-            </select>
-          </div>
+          <DashboardDateFilter
+            timeframe={timeframe}
+            customRange={customRange}
+            onChangeTimeframe={setTimeframe}
+            onApplyCustomRange={setCustomRange}
+          />
         </div>
       </div>
 
@@ -1181,7 +1139,7 @@ export default function DashboardScreen({ vendor, onNavigate }) {
       {/* Sales Analytics Line Chart */}
       <VendorSalesGraph
         salesData={currentData.sales}
-        metric={metric}
+        metric="revenue"
       />
 
       {/* Recent Orders Section */}

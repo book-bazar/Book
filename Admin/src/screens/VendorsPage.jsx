@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../config/supabase'
+import { approveAccountViaApi } from '../utils/approvalApi'
 import Icon from './components/Icon'
 import { avatarColor, getInitials } from './CustomersPage'
 import { BOOKS_PAGE_CSS } from './BooksPage'
@@ -926,12 +927,27 @@ export default function VendorsPage() {
     setActionLoading(vendorId)
     const newStatus = action === 'approve' ? 'approved' : 'rejected'
     try {
-      const { error } = await supabase
-        .from('vendors')
-        .update({ status: newStatus })
-        .eq('id', vendorId)
-      if (error) {
-        throw new Error(error.message || `Failed to ${action} vendor`)
+      if (action === 'approve') {
+        try {
+          await approveAccountViaApi('vendor', vendorId)
+        } catch (apiError) {
+          console.warn('Approval API fallback to Supabase:', apiError?.message)
+          const { error } = await supabase
+            .from('vendors')
+            .update({ status: newStatus })
+            .eq('id', vendorId)
+          if (error) {
+            throw new Error(error.message || `Failed to ${action} vendor`)
+          }
+        }
+      } else {
+        const { error } = await supabase
+          .from('vendors')
+          .update({ status: newStatus })
+          .eq('id', vendorId)
+        if (error) {
+          throw new Error(error.message || `Failed to ${action} vendor`)
+        }
       }
       setVendors((prev) =>
         prev.map((vendor) => (vendor._id === vendorId ? { ...vendor, status: newStatus } : vendor))
@@ -970,6 +986,14 @@ export default function VendorsPage() {
         throw new Error(error.message || 'Failed to update vendor')
       }
 
+      if (nextStatus === 'approved' && selectedVendor?.status !== 'approved') {
+        try {
+          await approveAccountViaApi('vendor', targetId)
+        } catch (apiError) {
+          console.warn('Welcome email could not be sent:', apiError?.message)
+        }
+      }
+
       const updatedFields = { ...formData, status: nextStatus }
       setVendors((prev) =>
         prev.map((v) => ((v._id || v.id) === targetId ? { ...v, ...updatedFields } : v))
@@ -990,12 +1014,18 @@ export default function VendorsPage() {
     const idsToUpdate = [...selectedIds]
 
     try {
-      const { error } = await supabase
-        .from('vendors')
-        .update({ status: 'approved' })
-        .in('id', idsToUpdate)
-      if (error) {
-        throw new Error('One or more vendors could not be approved.')
+      const results = await Promise.allSettled(
+        idsToUpdate.map((id) => approveAccountViaApi('vendor', id))
+      )
+      const failedIds = idsToUpdate.filter((_, index) => results[index]?.status === 'rejected')
+      if (failedIds.length > 0) {
+        const { error } = await supabase
+          .from('vendors')
+          .update({ status: 'approved' })
+          .in('id', failedIds)
+        if (error) {
+          throw new Error('One or more vendors could not be approved.')
+        }
       }
       setVendors((prev) =>
         prev.map((vendor) => (idsToUpdate.includes(vendor._id) ? { ...vendor, status: 'approved' } : vendor))
@@ -1349,26 +1379,6 @@ export default function VendorsPage() {
                     </td>
                     <td className="col-action">
                       <div className="author-actions-cell">
-                        {v.status === 'pending' && (
-                          <>
-                            <button
-                              className="vend-btn vend-btn--approve"
-                              type="button"
-                              disabled={actionLoading === v._id}
-                              onClick={() => handleAction(v._id, 'approve')}
-                            >
-                              {actionLoading === v._id ? '…' : 'Accept'}
-                            </button>
-                            <button
-                              className="vend-btn vend-btn--reject"
-                              type="button"
-                              disabled={actionLoading === v._id}
-                              onClick={() => handleAction(v._id, 'reject')}
-                            >
-                              {actionLoading === v._id ? '…' : 'Reject'}
-                            </button>
-                          </>
-                        )}
                         <VendorActionMenu
                           vendor={v}
                           onView={(vendorToView) => {

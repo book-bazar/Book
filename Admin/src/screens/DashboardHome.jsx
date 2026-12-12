@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../config/supabase'
 import Stat from './components/Stat'
+import DashboardDateFilter from './components/DashboardDateFilter'
 const TIMEFRAME_LABELS = {
-  Weekly: 'Last 7 Days',
-  Monthly: 'Last 4 Weeks',
-  '6 Months': 'Past 6 Months',
-  Yearly: 'Annual Performance',
+  Today: 'Today',
+  'This Week': 'Last 7 Days',
+  'This Month': 'Last 4 Weeks',
+  All: 'All Time',
+  Custom: 'Custom Range',
 }
 
 /* ── 1. Grouped Bar Chart: Customers vs Subscribers (Matching Image 2) ── */
@@ -1048,11 +1050,34 @@ const DASHBOARD_CSS = `
 
 const PIE_COLORS = ['#54ae44', '#4a85f6', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b']
 
-function buildTimeBuckets(timeframe) {
+function formatIsoShort(iso) {
+  if (!iso) return ''
+  const [y, m, d] = iso.split('-').map(Number)
+  if (!y || !m || !d) return iso
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+}
+
+function buildTimeBuckets(timeframe, customRange = {}) {
   const now = new Date()
   const buckets = []
 
-  if (timeframe === 'Weekly') {
+  if (timeframe === 'Today') {
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
+    const slots = ['12 AM', '4 AM', '8 AM', '12 PM', '4 PM', '8 PM']
+    for (let i = 0; i < 6; i++) {
+      const start = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate(), i * 4, 0, 0, 0)
+      const end = new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate(), (i + 1) * 4, 0, 0, 0)
+      buckets.push({
+        label: slots[i],
+        subLabel: dayStart.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+        start,
+        end,
+      })
+    }
+    return buckets
+  }
+
+  if (timeframe === 'This Week') {
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     for (let i = 6; i >= 0; i--) {
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 0, 0, 0, 0)
@@ -1067,7 +1092,7 @@ function buildTimeBuckets(timeframe) {
     return buckets
   }
 
-  if (timeframe === 'Monthly') {
+  if (timeframe === 'This Month') {
     for (let i = 3; i >= 0; i--) {
       const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 - i * 7, 0, 0, 0, 0)
       const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 7, 0, 0, 0, 0)
@@ -1082,12 +1107,35 @@ function buildTimeBuckets(timeframe) {
     return buckets
   }
 
-  if (timeframe === '6 Months') {
-    for (let i = 5; i >= 0; i--) {
-      const start = new Date(now.getFullYear(), now.getMonth() - i, 1, 0, 0, 0, 0)
-      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1, 0, 0, 0, 0)
+  if (timeframe === 'Custom' && customRange?.start) {
+    const [sy, sm, sd] = customRange.start.split('-').map(Number)
+    const endIso = customRange.end || customRange.start
+    const [ey, em, ed] = endIso.split('-').map(Number)
+    const rangeStart = new Date(sy, sm - 1, sd, 0, 0, 0, 0)
+    const rangeEnd = new Date(ey, em - 1, ed + 1, 0, 0, 0, 0)
+    const totalDays = Math.max(1, Math.round((rangeEnd - rangeStart) / (24 * 60 * 60 * 1000)))
+
+    if (totalDays <= 14) {
+      for (let i = 0; i < totalDays; i++) {
+        const start = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + i, 0, 0, 0, 0)
+        const end = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + i + 1, 0, 0, 0, 0)
+        buckets.push({
+          label: start.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+          subLabel: String(start.getFullYear()),
+          start,
+          end,
+        })
+      }
+      return buckets
+    }
+
+    const sliceCount = Math.min(8, totalDays)
+    const stepMs = (rangeEnd - rangeStart) / sliceCount
+    for (let i = 0; i < sliceCount; i++) {
+      const start = new Date(rangeStart.getTime() + i * stepMs)
+      const end = new Date(rangeStart.getTime() + (i + 1) * stepMs)
       buckets.push({
-        label: start.toLocaleDateString('en-IN', { month: 'short' }),
+        label: start.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
         subLabel: String(start.getFullYear()),
         start,
         end,
@@ -1096,7 +1144,7 @@ function buildTimeBuckets(timeframe) {
     return buckets
   }
 
-  // Yearly: last 6 years up to current year
+  // All: last 6 years up to current year
   const currentYear = now.getFullYear()
   for (let i = 5; i >= 0; i--) {
     const yr = currentYear - i
@@ -1119,9 +1167,9 @@ function getOrderCopies(order) {
   return 1
 }
 
-function buildDashboardAnalytics(rawData, timeframe) {
+function buildDashboardAnalytics(rawData, timeframe, customRange = {}) {
   const { books, users, orders, subscriptions } = rawData
-  const buckets = buildTimeBuckets(timeframe)
+  const buckets = buildTimeBuckets(timeframe, customRange)
   const rangeStart = buckets[0]?.start
   const rangeEnd = buckets[buckets.length - 1]?.end
 
@@ -1262,14 +1310,18 @@ function buildDashboardAnalytics(rawData, timeframe) {
     salesPoints[0] || { name: '—', revenue: 0 }
   )
 
+  const periodLabel = timeframe === 'Custom' && customRange?.start
+    ? `${formatIsoShort(customRange.start)} – ${formatIsoShort(customRange.end || customRange.start)}`
+    : (TIMEFRAME_LABELS[timeframe] || 'Today')
+
   return {
-    periodLabel: TIMEFRAME_LABELS[timeframe] || '',
+    periodLabel,
     sales: {
       points: salesPoints,
       growth: growthStr,
       totalRevenue: `₹ ${periodRevenue.toLocaleString('en-IN')}`,
       totalCopies: periodCopies.toLocaleString('en-IN'),
-      label: TIMEFRAME_LABELS[timeframe] || 'Active Range',
+      label: periodLabel,
       topCategory: pieSlices[0]?.category || '—',
       peak: peakPt ? `${peakPt.name} (₹ ${peakPt.revenue.toLocaleString('en-IN')})` : '—',
     },
@@ -1303,9 +1355,10 @@ export default function DashboardHome() {
   })
   const [loadError, setLoadError] = useState('')
 
-  // Unified global timeframe and metric controllers for ALL 3 charts
-  const [timeframe, setTimeframe] = useState('Weekly')
-  const [metric, setMetric] = useState('revenue')
+  // Unified global timeframe controller for ALL 3 charts
+  const [timeframe, setTimeframe] = useState('Today')
+  const [customRange, setCustomRange] = useState({ start: '', end: '' })
+  const metric = 'revenue'
 
   useEffect(() => {
     let isMounted = true
@@ -1380,7 +1433,7 @@ export default function DashboardHome() {
     return () => { isMounted = false }
   }, [])
 
-  const currentData = buildDashboardAnalytics(analyticsRaw, timeframe)
+  const currentData = buildDashboardAnalytics(analyticsRaw, timeframe, customRange)
 
   return (
     <section className="dashboard-modern-page">
@@ -1395,33 +1448,12 @@ export default function DashboardHome() {
 
         {/* Single Filter Controller: Controls All 3 Visualizations */}
         <div className="dashboard-modern-actions">
-          <div className="sales-select-wrap">
-            <select
-              className="sales-dropdown-select"
-              value={timeframe}
-              onChange={(e) => setTimeframe(e.target.value)}
-              aria-label="Filter analytics period for all charts"
-              title="Select timeframe for all charts"
-            >
-              <option value="Weekly">Weekly (Last 7 Days)</option>
-              <option value="Monthly">Monthly (Last 4 Weeks)</option>
-              <option value="6 Months">Past 6 Months</option>
-              <option value="Yearly">Yearly (2021 – 2026)</option>
-            </select>
-          </div>
-
-          <div className="sales-select-wrap">
-            <select
-              className="sales-dropdown-select"
-              value={metric}
-              onChange={(e) => setMetric(e.target.value)}
-              aria-label="Filter metric"
-              title="Select metric"
-            >
-              <option value="revenue">Revenue (₹)</option>
-              <option value="copies">Books Sold (Units)</option>
-            </select>
-          </div>
+          <DashboardDateFilter
+            timeframe={timeframe}
+            customRange={customRange}
+            onChangeTimeframe={setTimeframe}
+            onApplyCustomRange={setCustomRange}
+          />
         </div>
       </div>
 

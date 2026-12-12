@@ -337,8 +337,8 @@ function Signup({ onLogin }) {
             </label>
             <div className="auth-field">
               <span>Email Verification OTP (6-Digit) <em>*</em></span>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <div style={{ display: 'flex', gap: '6px', flex: 1 }}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '6px', flex: '1 1 220px', minWidth: 0 }}>
                   {Array.from({ length: 6 }, (_, index) => (
                     <input
                       key={index}
@@ -358,7 +358,9 @@ function Signup({ onLogin }) {
                       onPaste={handleOtpPaste}
                       disabled={emailVerified}
                       style={{
-                        width: '42px',
+                        flex: '1 1 34px',
+                        minWidth: '34px',
+                        maxWidth: '42px',
                         height: '44px',
                         padding: 0,
                         textAlign: 'center',

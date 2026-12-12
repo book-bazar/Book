@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../config/supabase'
 import Stat from '../../components/common/Stat'
 import Icon from '../../components/common/Icon'
+import DashboardDateFilter from '../../components/common/DashboardDateFilter'
 
 /* Analytics are shown only when an analytics API provides data. */
 const EMPTY_ANALYTICS = {
@@ -1045,6 +1046,8 @@ const DASHBOARD_CSS = `
 export default function DashboardHomeScreen({ author, onNavigate }) {
   const [bookCount, setBookCount] = useState(null)
   const [statsError, setStatsError] = useState('')
+  const [timeframe, setTimeframe] = useState('Today')
+  const [customRange, setCustomRange] = useState({ start: '', end: '' })
 
   // Fetch author's book count directly from Supabase
   useEffect(() => {
@@ -1095,28 +1098,12 @@ export default function DashboardHomeScreen({ author, onNavigate }) {
 
         {/* Single Filter Controller: Controls All 3 Visualizations */}
         <div className="dashboard-modern-actions">
-          <button
-            type="button"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '7px',
-              background: '#54ae44',
-              color: '#ffffff',
-              border: 'none',
-              padding: '0 18px',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.86rem',
-              cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(84, 174, 68, 0.25)',
-              height: '36px',
-            }}
-            onClick={() => onNavigate && onNavigate('Uploads')}
-          >
-            <Icon name="upload" />
-            <span>Upload Book</span>
-          </button>
+          <DashboardDateFilter
+            timeframe={timeframe}
+            customRange={customRange}
+            onChangeTimeframe={setTimeframe}
+            onApplyCustomRange={setCustomRange}
+          />
         </div>
       </div>
 

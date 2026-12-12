@@ -11,6 +11,7 @@ import ForgotPassword from './screens/ForgotPassword'
 function App() {
   const [signedIn, setSignedIn] = useState(false)
   const [showSplash, setShowSplash] = useState(true)
+  const [splashMode] = useState(() => (sessionStorage.getItem('bb_admin_intro_seen') ? 'loader' : 'video'))
   const [view, setView] = useState('login')
   const [recoveryMode, setRecoveryMode] = useState(false)
   const [notice, setNotice] = useState('')
@@ -97,12 +98,16 @@ function App() {
 
   useEffect(() => {
     if (showSplash) {
-      const splashTimer = window.setTimeout(() => setShowSplash(false), 1200)
+      const duration = splashMode === 'video' ? 4000 : 1000
+      const splashTimer = window.setTimeout(() => {
+        sessionStorage.setItem('bb_admin_intro_seen', '1')
+        setShowSplash(false)
+      }, duration)
       return () => window.clearTimeout(splashTimer)
     }
-  }, [showSplash])
+  }, [showSplash, splashMode])
 
-  if (showSplash) return <SplashScreen />
+  if (showSplash) return <SplashScreen mode={splashMode} />
   if (signedIn) return (
     <Dashboard
       onLogout={async () => {

@@ -537,6 +537,8 @@ const approveAuthor = async (req, res) => {
         email: author.email,
         name: author.name,
         accountType: 'author',
+        penName: author.pen_name,
+        accountId: author.author_id,
       });
       notificationSent = !result.dummy;
     } catch (emailError) {
