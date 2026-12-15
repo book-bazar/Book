@@ -5,6 +5,7 @@ import DashboardScreen from '../../screens/dashboard/DashboardScreen'
 import UploadPage from '../../screens/books/UploadPage'
 import BooksScreen from '../../screens/books/BooksScreen'
 import EarningsScreen from '../../screens/earnings/EarningsScreen'
+import ReviewsScreen from '../../screens/reviews/ReviewsScreen'
 import LiveStreamingScreen from '../../screens/streaming/LiveStreamingScreen'
 import AuthorsScreen from '../../screens/authors/AuthorsScreen'
 import ProfileScreen from '../../screens/profile/ProfileScreen'
@@ -48,8 +49,8 @@ function DashboardLayout({ vendor, onVendorUpdated, onLogout }) {
         style={{
           marginTop: 0,
           paddingTop: 'var(--top-nav-height, 64px)',
-          marginLeft: !isMobile && sidebarOpen ? '240px' : '0',
-          width: !isMobile && sidebarOpen ? 'calc(100% - 240px)' : '100%',
+          marginLeft: !isMobile ? (sidebarOpen ? '240px' : '72px') : '0',
+          width: !isMobile ? (sidebarOpen ? 'calc(100% - 240px)' : 'calc(100% - 72px)') : '100%',
           boxSizing: 'border-box',
           overflowX: 'hidden',
           transition: 'margin-left 0.22s ease, width 0.22s ease',
@@ -58,6 +59,7 @@ function DashboardLayout({ vendor, onVendorUpdated, onLogout }) {
         {page === 'Dashboard'   && <DashboardScreen vendor={vendor} onNavigate={setPage} />}
         {page === 'Uploads'     && <UploadPage vendor={vendor} onNavigateBack={() => setPage('Dashboard')} />}
         {page === 'My Books'    && <BooksScreen vendor={vendor} onNavigate={setPage} />}
+        {page === 'Reviews'     && <ReviewsScreen vendor={vendor} />}
         {page === 'Earnings'    && <EarningsScreen vendor={vendor} />}
         {page === 'Live Stream' && <LiveStreamingScreen />}
         {page === 'Authors'     && <AuthorsScreen vendor={vendor} />}

@@ -1,9 +1,10 @@
 export const navItems = [
   ['dashboard', 'Dashboard'],
   ['upload', 'Uploads'],
-  ['books', 'My Books'],
-  ['earnings', 'Earnings'],
-  ['streaming', 'Live Stream'],
   ['author', 'Authors'],
+  ['books', 'My Books'],
+  ['streaming', 'Live Stream'],
+  ['reviews', 'Reviews'],
+  ['earnings', 'Earnings'],
   ['profile', 'Profile'],
 ]

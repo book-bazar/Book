@@ -235,22 +235,6 @@ const registerAuthorByVendor = async (req, res) => {
       }
     }
 
-    const nowIso = new Date().toISOString();
-    const { data: verifiedOtp, error: otpErr } = await supabase
-      .from('email_otps')
-      .select('id')
-      .eq('email', email)
-      .eq('verified', true)
-      .gt('expires_at', nowIso)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (otpErr) return sendError(res, 500, otpErr.message);
-    if (!verifiedOtp) {
-      return sendError(res, 403, 'Verify the author email before creating an account');
-    }
-
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email,
       password,
@@ -297,8 +281,6 @@ const registerAuthorByVendor = async (req, res) => {
       }
       return sendError(res, 500, insertError?.message || 'Unable to register author');
     }
-
-    await supabase.from('email_otps').delete().eq('id', verifiedOtp.id);
 
     return sendSuccess(res, 201, 'Author added successfully. Pending admin review.', {
       _id: author.id,

@@ -44,10 +44,10 @@ const createAtomicCounters = () => {
 
 test('vendor, author, and customer IDs use separate prefixes and minimum widths', () => {
   assert.equal(formatAccountId('vendor', 1), 'BB-V01');
-  assert.equal(formatAccountId('author', 1), 'BB-A01');
+  assert.equal(formatAccountId('author', 1), 'BBA1');
   assert.equal(formatAccountId('customer', 1), 'BB-CU01');
   assert.equal(formatAccountId('vendor', 100), 'BB-V100');
-  assert.equal(formatAccountId('author', 100), 'BB-A100');
+  assert.equal(formatAccountId('author', 100), 'BBA100');
   assert.equal(formatAccountId('customer', 100), 'BB-CU100');
 });
 
@@ -71,10 +71,10 @@ test('concurrent account IDs remain unique and counters remain independent', asy
     assert.equal(new Set(authors).size, 10);
     assert.equal(new Set(customers).size, 10);
     assert.equal(vendors[0], 'BB-V01');
-    assert.equal(authors[0], 'BB-A01');
+    assert.equal(authors[0], 'BBA1');
     assert.equal(customers[0], 'BB-CU01');
     assert.equal(vendors[9], 'BB-V10');
-    assert.equal(authors[9], 'BB-A10');
+    assert.equal(authors[9], 'BBA10');
     assert.equal(customers[9], 'BB-CU10');
   } finally {
     Object.assign(BookIdCounter, originals);

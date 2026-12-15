@@ -23,10 +23,12 @@ const genreOptions = [
 const formatOptions = ['.pdf', '.epub']
 const languageOptions = ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam']
 
-const createUploadForm = (authorName = '', publisherName = '') => ({
+const FIXED_VENDOR_NAME = 'BookBazar'
+
+const createUploadForm = (authorName = '', vendorName = FIXED_VENDOR_NAME) => ({
   title: '',
   isbn: '',
-  vendor: publisherName,
+  vendor: vendorName || FIXED_VENDOR_NAME,
   author: authorName,
   category: '',
   format: '',
@@ -418,7 +420,7 @@ const UPLOAD_PAGE_CSS = `
   margin-top: 28px;
 }
 .upload-fs-section-title {
-  margin: 0 0 4px 0;
+  margin: 0 0 18px 0;
   font-size: 17px;
   font-weight: 700;
   color: #1e293b;
@@ -483,6 +485,15 @@ const UPLOAD_PAGE_CSS = `
 .upload-fs-textarea:focus {
   border-color: #54ae44;
   box-shadow: 0 0 0 3px rgba(84, 174, 68, 0.15);
+}
+.upload-fs-input[readonly] {
+  background: #f8fafc;
+  color: #475569;
+  cursor: not-allowed;
+}
+.upload-fs-input[readonly]:focus {
+  border-color: #e2e8f0;
+  box-shadow: none;
 }
 
 /* Dropdown triggers */
@@ -744,11 +755,57 @@ const UPLOAD_PAGE_CSS = `
 }
 `
 
+const generateAuthorBookId = async (authorCode) => {
+  const cleanCode = String(authorCode || '').trim()
+  if (!cleanCode) {
+    const { data: generatedBookId } = await supabase.rpc('next_formatted_id', {
+      p_counter_name: 'book',
+      p_prefix: 'BB',
+      p_pad_length: 2,
+    })
+    return generatedBookId || `BB${Date.now().toString().slice(-4)}`
+  }
+
+  const prefix = `${cleanCode}-`
+  const { data: existingBooks, error } = await supabase
+    .from('books')
+    .select('book_id')
+    .ilike('book_id', `${prefix}%`)
+
+  if (error) throw error
+
+  let maxSeq = 0
+  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`^${escapedPrefix}(\\d+)$`, 'i')
+  for (const row of existingBooks || []) {
+    const match = String(row.book_id || '').trim().match(pattern)
+    if (match) {
+      const seq = Number.parseInt(match[1], 10)
+      if (Number.isFinite(seq) && seq > maxSeq) {
+        maxSeq = seq
+      }
+    }
+  }
+
+  return `${cleanCode}-${maxSeq + 1}`
+}
+
 export default function UploadPage({ author, onNavigateBack }) {
-  const authorDisplayName = author?.penName || author?.name || ''
-  const [form, setForm] = useState(() => createUploadForm(authorDisplayName, author?.publisherName || ''))
+  const authorDisplayName = String(author?.name || author?.penName || '').trim()
+  const rawAuthorCode = String(author?.authorId || author?.author_id || '').trim()
+  const legacyAuthorMatch = rawAuthorCode.match(/^BB-A0*(\d+)$/i)
+  const authorCode = legacyAuthorMatch ? `BBA${legacyAuthorMatch[1]}` : rawAuthorCode
+  const [form, setForm] = useState(() => createUploadForm(authorDisplayName, FIXED_VENDOR_NAME))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
+
+  useEffect(() => {
+    setForm((current) => ({
+      ...current,
+      vendor: FIXED_VENDOR_NAME,
+      author: authorDisplayName,
+    }))
+  }, [authorDisplayName])
 
   const coverInputRef = useRef(null)
   const copyrightsInputRef = useRef(null)
@@ -832,12 +889,7 @@ export default function UploadPage({ author, onNavigateBack }) {
         return
       }
 
-      const { data: generatedBookId } = await supabase.rpc('next_formatted_id', {
-        p_counter_name: 'book',
-        p_prefix: 'BB',
-        p_pad_length: 2,
-      })
-      const bookId = generatedBookId || `BB${Date.now().toString().slice(-4)}`
+      const bookId = await generateAuthorBookId(authorCode)
       const pathPrefix = `${session.user.id}/${bookId}`
 
       const coverUrl = form.files?.cover
@@ -872,8 +924,8 @@ export default function UploadPage({ author, onNavigateBack }) {
       const bookPayload = {
         book_id: bookId,
         title: form.title.trim(),
-        author: (form.author || authorDisplayName).trim(),
-        author_id: String(author?.authorId || author?.author_id || author?.id || author?._id || ''),
+        author: (authorDisplayName || form.author || '').trim(),
+        author_id: String(authorCode || author?.id || author?._id || ''),
         category: form.category || 'General',
         isbn: form.isbn.trim(),
         language: form.language,
@@ -881,11 +933,11 @@ export default function UploadPage({ author, onNavigateBack }) {
         format: form.format,
         description: form.description.trim(),
         edition: form.edition.trim(),
-        publisher_name: (form.vendor || author?.publisherName || 'BookBazar').trim(),
+        publisher_name: FIXED_VENDOR_NAME,
         price: Number(form.price || 0),
         app_price: Number(form.appPrice || form.price || 0),
         discount: String(form.discount || ''),
-        vendor: String(form.vendor || ''),
+        vendor: FIXED_VENDOR_NAME,
         scheduled_at: scheduledAt,
         scheduled_date: String(form.scheduledDate || ''),
         scheduled_time: String(form.scheduledTime || ''),
@@ -917,7 +969,7 @@ export default function UploadPage({ author, onNavigateBack }) {
           ? `Book "${form.title}" uploaded and scheduled for release on ${form.scheduledDate}!`
           : `Book "${form.title}" published successfully to the BookBazar catalog!`
       })
-      setForm(createUploadForm(authorDisplayName, author?.publisherName || ''))
+      setForm(createUploadForm(authorDisplayName, FIXED_VENDOR_NAME))
     } catch (uploadErr) {
       setFeedback({ type: 'error', message: uploadErr?.message || 'Failed to upload book. Please try again.' })
     } finally {
@@ -982,7 +1034,6 @@ export default function UploadPage({ author, onNavigateBack }) {
         {/* Section 1: General Info */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">General Information</h2>
-          <span className="upload-fs-section-desc">Core metadata, publishing author, and catalog genre.</span>
 
           <div className="upload-fs-form-grid">
             <div className="upload-fs-row-four">
@@ -1010,8 +1061,8 @@ export default function UploadPage({ author, onNavigateBack }) {
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Publisher -</span>
-                <input type="text" className="upload-fs-input" value={form.vendor} readOnly placeholder="Publisher not set" />
+                <span className="upload-fs-notch-label">- Vendor -</span>
+                <input type="text" className="upload-fs-input" value={form.vendor} readOnly />
               </div>
 
               <div className="upload-fs-notched-field">
@@ -1020,8 +1071,8 @@ export default function UploadPage({ author, onNavigateBack }) {
                   type="text"
                   className="upload-fs-input"
                   value={form.author}
-                  onChange={update('author')}
-                  placeholder="Author Pen Name"
+                  readOnly
+                  placeholder="Author name"
                 />
               </div>
             </div>
@@ -1136,7 +1187,6 @@ export default function UploadPage({ author, onNavigateBack }) {
         {/* Section 2: Uploads */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Uploads & Manuscripts</h2>
-          <span className="upload-fs-section-desc">Attach book covers, legal rights documents, preview pages, and manuscript.</span>
 
           <div className="upload-fs-uploads-grid">
             <div className="upload-fs-upload-tile" onClick={() => coverInputRef.current?.click()}>
@@ -1243,9 +1293,6 @@ export default function UploadPage({ author, onNavigateBack }) {
         {/* Section 3: Schedule */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Schedule & Publishing Time</h2>
-          <span className="upload-fs-section-desc">
-            Set date and time to schedule the book. The book will automatically go live in the reader storefront at the scheduled time.
-          </span>
 
           <div className="upload-fs-schedule-grid">
             <div className="upload-fs-notched-field">

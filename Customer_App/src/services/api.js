@@ -255,21 +255,20 @@ const nextIdWithFallback = async (counterName, prefix, padLength = 2) => {
 // Auth & Profile (Supabase Auth + public.users)
 // ---------------------------------------------------------------------------
 
-export const sendEmailOtp = async email => {
-  const { error } = await supabase.auth.signInWithOtp({ email: String(email || '').trim().toLowerCase() });
-  if (error) throw new Error(error.message);
-  return { success: true, message: 'Verification email sent.' };
-};
-
-export const verifyEmailOtp = async (email, otp) => {
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: String(email || '').trim().toLowerCase(),
-    token: String(otp || '').trim(),
-    type: 'email',
+export const sendEmailOtp = async email =>
+  request('/auth/send-email-otp', {
+    method: 'POST',
+    body: JSON.stringify({ email: String(email || '').trim().toLowerCase() }),
   });
-  if (error) throw new Error(error.message);
-  return { success: true, data };
-};
+
+export const verifyEmailOtp = async (email, otp) =>
+  request('/auth/verify-email-otp', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: String(email || '').trim().toLowerCase(),
+      otp: String(otp || '').trim(),
+    }),
+  });
 
 export const sendProfileEmailOtp = async () => {
   const { authUser } = await requireAppUser();
@@ -327,69 +326,39 @@ export const resendPhoneOtp = sendPhoneOtp;
 
 export const checkUsernameAvailability = async username => {
   const clean = String(username || '').trim();
-  if (!clean) return { success: true, available: false };
+  if (!clean) return { success: true, available: false, data: { available: false } };
   const { data, error } = await supabase
     .from('users')
     .select('id')
     .ilike('username', clean)
     .limit(1);
   if (error) throw new Error(error.message);
-  return { success: true, available: !data || data.length === 0 };
+  const available = !data || data.length === 0;
+  return { success: true, available, data: { available } };
 };
 
 export const registerUser = async registration => {
   const email = String(registration?.email || '').trim().toLowerCase();
   const password = String(registration?.password || '');
   const name = String(registration?.name || '').trim();
-  const username = String(registration?.username || '').trim();
+  const username = String(registration?.username || '').trim().toLowerCase();
   const phone = String(registration?.phone || registration?.mobile || '').trim();
 
   if (!email || !password) {
     throw new Error('Email and password are required.');
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { name, username, phone, role: 'customer' },
-    },
+  return request('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      name,
+      username,
+      email,
+      password,
+      phone,
+      role: 'customer',
+    }),
   });
-
-  if (error) throw new Error(error.message);
-  const authUser = data?.user;
-  if (!authUser) throw new Error('Registration failed.');
-
-  const customerId = await nextIdWithFallback('customer', 'CUST', 2);
-
-  const { data: insertedUser, error: insertError } = await supabase
-    .from('users')
-    .upsert(
-      {
-        auth_user_id: authUser.id,
-        customer_id: customerId,
-        name: name || username || email.split('@')[0],
-        username: username || null,
-        email,
-        email_verified: true,
-        phone,
-        phone_verified: true,
-        role: 'customer',
-      },
-      { onConflict: 'email' },
-    )
-    .select()
-    .single();
-
-  if (insertError) throw new Error(insertError.message);
-
-  return {
-    success: true,
-    data: {
-      token: data?.session?.access_token || '',
-      user: mapUser(insertedUser, authUser),
-    },
-  };
 };
 
 export const loginUser = async (identifier, password) => {

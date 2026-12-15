@@ -137,12 +137,24 @@ const TOP_NAVBAR_CSS = `
   z-index: 950;
   overflow-y: auto;
   transform: translateX(0);
-  transition: transform 0.22s ease;
+  transition: transform 0.22s ease, width 0.22s ease, padding 0.22s ease;
   box-sizing: border-box;
 }
 .left-side-nav.is-closed {
   transform: translateX(-100%);
   pointer-events: none;
+}
+.left-side-nav.is-collapsed {
+  width: 72px;
+  padding: 16px 10px;
+}
+.left-side-nav.is-collapsed .left-side-nav-item {
+  justify-content: center;
+  padding: 11px;
+}
+.left-side-nav.is-collapsed .left-side-nav-item-label,
+.left-side-nav.is-collapsed .left-side-nav-user-meta {
+  display: none;
 }
 .left-side-nav-item {
   width: 100%;
@@ -923,7 +935,7 @@ export default function TopNavbar({
         />
       )}
 
-      <aside className={`left-side-nav ${sidebarOpen ? '' : 'is-closed'}`} aria-label="Vendor navigation">
+      <aside className={`left-side-nav ${!sidebarOpen ? (isMobile ? 'is-closed' : 'is-collapsed') : ''}`} aria-label="Vendor navigation">
         {navigation.map(([icon, label]) => {
           const isActive = activePage === label
           return (
@@ -932,16 +944,18 @@ export default function TopNavbar({
               type="button"
               className={`left-side-nav-item ${isActive ? 'active' : ''}`}
               onClick={() => onSelectPage(label)}
+              title={!sidebarOpen && !isMobile ? label : undefined}
+              aria-label={label}
             >
               <span className="left-side-nav-item-icon">
                 <Icon name={icon} />
               </span>
-              <span>{label}</span>
+              <span className="left-side-nav-item-label">{label}</span>
             </button>
           )
         })}
         <div style={{ marginTop: 'auto', borderTop: '1px solid #eef3ed', paddingTop: '12px' }}>
-          <div style={{ padding: '6px 14px 10px' }}>
+          <div className="left-side-nav-user-meta" style={{ padding: '6px 14px 10px' }}>
             <strong style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#1a2e16', lineHeight: 1.3 }}>{storeName}</strong>
             <small style={{ display: 'block', fontSize: '12px', color: '#68746b', marginTop: '2px', wordBreak: 'break-all' }}>{storeEmail}</small>
           </div>
@@ -950,11 +964,13 @@ export default function TopNavbar({
             className="left-side-nav-item"
             onClick={onLogout}
             style={{ color: '#c0392b' }}
+            title={!sidebarOpen && !isMobile ? 'Logout' : undefined}
+            aria-label="Logout"
           >
             <span className="left-side-nav-item-icon">
               <Icon name="logout" />
             </span>
-            <span>Logout</span>
+            <span className="left-side-nav-item-label">Logout</span>
           </button>
         </div>
       </aside>

@@ -643,6 +643,13 @@ function AuthorActionMenu({ author, onView, onEdit, onApprove, onReject }) {
   )
 }
 
+const formatAuthorId = (value) => {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  const legacyMatch = raw.match(/^BB-A0*(\d+)$/i)
+  return legacyMatch ? `BBA${legacyMatch[1]}` : raw
+}
+
 export default function AuthorsPage() {
   const [tab, setTab] = useState('All')
   const [query, setQuery] = useState('')
@@ -674,7 +681,7 @@ export default function AuthorsPage() {
       setAuthors((data || []).map((author) => ({
         ...author,
         _id: author.id,
-        authorId: author.author_id,
+        authorId: formatAuthorId(author.author_id),
         penName: author.pen_name,
         profilePhoto: author.profile_photo,
         publishedBooks: author.published_books,
@@ -711,10 +718,24 @@ export default function AuthorsPage() {
           await approveAccountViaApi('author', authorId)
         } catch (apiError) {
           console.warn('Approval API fallback to Supabase:', apiError?.message)
+          const targetAuthor = authors.find((a) => a._id === authorId)
+          let nextAuthorId = formatAuthorId(targetAuthor?.authorId || targetAuthor?.author_id)
+          if (!nextAuthorId) {
+            const maxNum = authors.reduce((max, item) => {
+              const match = formatAuthorId(item.authorId || item.author_id).match(/^BBA(\d+)$/i)
+              const num = match ? Number.parseInt(match[1], 10) : 0
+              return Number.isFinite(num) && num > max ? num : max
+            }, 0)
+            nextAuthorId = `BBA${maxNum + 1}`
+          }
           await supabase
             .from('authors')
-            .update({ status: newStatus })
+            .update({ status: newStatus, author_id: nextAuthorId })
             .eq('id', authorId)
+          setAuthors((prev) =>
+            prev.map((a) => (a._id === authorId ? { ...a, authorId: nextAuthorId } : a))
+          )
+          setSelectedAuthor((prev) => (prev && prev._id === authorId ? { ...prev, authorId: nextAuthorId } : prev))
         }
       } else {
         await supabase

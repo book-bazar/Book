@@ -777,7 +777,7 @@ const registerUser = async (req, res) => {
       .maybeSingle();
 
     if (phoneOtpErr) throw phoneOtpErr;
-    if (normalizedPhone && !verifiedPhoneOtp && !smsDummyMode()) {
+    if (role !== 'customer' && normalizedPhone && !verifiedPhoneOtp && !smsDummyMode()) {
       return sendError(res, 403, 'Verify your phone before creating an account');
     }
 

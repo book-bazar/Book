@@ -1,8 +1,64 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../../components/common/Icon'
-import { addAuthorForVendor, mapAuthorRow, sendAuthorSignupEmailOtp, verifySignupEmailOtp } from '../../services/vendorService'
+import { addAuthorForVendor, mapAuthorRow } from '../../services/vendorService'
 import { supabase } from '../../config/supabase'
+
+const genreOptions = ['Fiction', 'Non-Fiction', 'Mystery & Thriller', 'Romance', 'Science Fiction', 'Fantasy', 'Horror', 'Biography', 'Self-Help', 'Poetry', "Children's", 'History']
+const experienceOptions = ['Less than 1 year', '1–3 years', '3–5 years', '5–10 years', '10+ years']
+
+function ThemedSelect({ value, onChange, options, placeholder }) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef(null)
+
+  useEffect(() => {
+    const handleOutside = event => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [])
+
+  return (
+    <div className="vd-themed-select" ref={containerRef}>
+      <button
+        type="button"
+        className={`vd-themed-select-trigger ${open ? 'is-open' : ''} ${!value ? 'is-placeholder' : ''}`}
+        onClick={() => setOpen(prev => !prev)}
+        aria-expanded={open}
+      >
+        <span>{value || placeholder}</span>
+        <svg className="vd-themed-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="vd-themed-select-menu" role="listbox">
+          {options.map(option => {
+            const isSelected = value === option
+            return (
+              <button
+                key={option}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`vd-themed-select-option ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => {
+                  onChange(option)
+                  setOpen(false)
+                }}
+              >
+                {option}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
 
 const initialForm = {
   name: '', penName: '', email: '', phone: '', password: '', confirmPassword: '',
@@ -25,12 +81,40 @@ function AuthorsScreen({ vendor }) {
   const [selectedAuthor, setSelectedAuthor] = useState(null)
   const [form, setForm] = useState(initialForm)
   const [formError, setFormError] = useState('')
-  const [otp, setOtp] = useState('')
-  const [otpSent, setOtpSent] = useState(false)
-  const [emailVerified, setEmailVerified] = useState(false)
-  const [otpBusy, setOtpBusy] = useState(false)
-  const [otpFeedback, setOtpFeedback] = useState('')
   const [agreedTerms, setAgreedTerms] = useState(false)
+  const [modalStep, setModalStep] = useState(1)
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState({ penName: '', email: '', phone: '' })
+
+  const checkAuthorFieldUnique = async (field, rawValue) => {
+    const val = String(rawValue || '').trim()
+    if (!val) {
+      setFieldErrors(prev => ({ ...prev, [field]: '' }))
+      return false
+    }
+    try {
+      const col = field === 'penName' ? 'pen_name' : field === 'phone' ? 'phone' : 'email'
+      const normalized = field === 'email' ? val.toLowerCase() : val
+      const { data, error: lookupError } = await supabase
+        .from('authors')
+        .select('id')
+        .ilike(col, normalized)
+        .limit(1)
+        .maybeSingle()
+      if (lookupError) return false
+      const exists = Boolean(data)
+      const label = field === 'penName' ? 'Pen name' : field === 'phone' ? 'Phone number' : 'Email'
+      setFieldErrors(prev => ({
+        ...prev,
+        [field]: exists ? `An author account with this ${label.toLowerCase()} already exists.` : '',
+      }))
+      return exists
+    } catch {
+      return false
+    }
+  }
+
   const upd = field => event => {
     let value = event.target.value
     if (field === 'phone' || field === 'publishedBooks') {
@@ -39,76 +123,20 @@ function AuthorsScreen({ vendor }) {
     }
     setForm(previous => ({ ...previous, [field]: value }))
     setFormError('')
-    if (field === 'email') {
-      setOtp('')
-      setOtpSent(false)
-      setEmailVerified(false)
-      setOtpFeedback('')
+    if (field === 'penName' || field === 'email' || field === 'phone') {
+      setFieldErrors(prev => ({ ...prev, [field]: '' }))
     }
   }
 
   const openAdd = () => {
     setForm(initialForm)
     setFormError('')
-    setOtp('')
-    setOtpSent(false)
-    setEmailVerified(false)
-    setOtpFeedback('')
     setAgreedTerms(false)
+    setModalStep(1)
+    setShowPassword(false)
+    setShowConfirmPassword(false)
+    setFieldErrors({ penName: '', email: '', phone: '' })
     setShowAdd(true)
-  }
-
-  const sendEmailOtp = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      setFormError('Enter a valid email address before requesting a code.')
-      return
-    }
-    setOtpBusy(true)
-    setFormError('')
-    setOtpFeedback('')
-    try {
-      const response = await sendAuthorSignupEmailOtp(form.email.trim())
-      const data = await response.json()
-      if (!response.ok || !data.success) {
-        setFormError(data.message || 'Unable to send the verification code.')
-        return
-      }
-      setOtp('')
-      setOtpSent(true)
-      setEmailVerified(false)
-      setOtpFeedback(data.data?.mode === 'demo' && data.data?.otp
-        ? `Demo OTP: ${data.data.otp}`
-        : 'Verification code sent. Check the author’s email.')
-    } catch (error) {
-      setFormError(error.message || 'Unable to connect to the server.')
-    } finally {
-      setOtpBusy(false)
-    }
-  }
-
-  const verifyEmail = async () => {
-    if (!otpSent || !/^\d{6}$/.test(otp)) {
-      setFormError('Request a code and enter the six-digit verification code.')
-      return
-    }
-    setOtpBusy(true)
-    setFormError('')
-    setOtpFeedback('Checking verification code...')
-    try {
-      const response = await verifySignupEmailOtp(form.email.trim(), otp)
-      const data = await response.json()
-      if (!response.ok || !data.success) {
-        setEmailVerified(false)
-        setFormError(data.message || 'The verification code could not be confirmed.')
-        return
-      }
-      setEmailVerified(true)
-      setOtpFeedback('Email verified successfully.')
-    } catch (error) {
-      setFormError(error.message || 'Unable to connect to the server.')
-    } finally {
-      setOtpBusy(false)
-    }
   }
 
   useEffect(() => {
@@ -195,13 +223,12 @@ function AuthorsScreen({ vendor }) {
     ? new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     : '—'
 
-  const handleAdd = async e => {
-    e.preventDefault()
+  const goToStepTwo = async () => {
     const name = form.name.trim()
     const penName = form.penName.trim()
     const email = form.email.trim()
-    if (!name || !penName || !email || !form.password || !form.confirmPassword || !form.genre || !form.experience || !form.bio.trim()) {
-      setFormError('Complete all required fields.')
+    if (!name || !penName || !email || !form.password || !form.confirmPassword) {
+      setFormError('Complete all required personal information fields.')
       return
     }
     if (!personNamePattern.test(name) || !hasDistinctLetters(name)) {
@@ -212,16 +239,46 @@ function AuthorsScreen({ vendor }) {
       setFormError('Enter a valid pen name using letters or numbers.')
       return
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setFormError('Enter a valid email address.')
+      return
+    }
     if (form.phone && !/^\d{10}$/.test(form.phone)) {
       setFormError('Phone number must contain exactly 10 digits.')
+      return
+    }
+    if (form.password.length < 6) {
+      setFormError('Password must be at least 6 characters.')
       return
     }
     if (form.password !== form.confirmPassword) {
       setFormError('Passwords do not match.')
       return
     }
-    if (!emailVerified) {
-      setFormError('Verify the author’s email address before continuing.')
+    const [penTaken, emailTaken, phoneTaken] = await Promise.all([
+      checkAuthorFieldUnique('penName', penName),
+      checkAuthorFieldUnique('email', email),
+      form.phone ? checkAuthorFieldUnique('phone', form.phone) : Promise.resolve(false),
+    ])
+    if (penTaken || emailTaken || phoneTaken) {
+      setFormError('Resolve duplicate account details before continuing.')
+      return
+    }
+    setFormError('')
+    setModalStep(2)
+  }
+
+  const handleAdd = async e => {
+    e.preventDefault()
+    if (modalStep === 1) {
+      await goToStepTwo()
+      return
+    }
+    const name = form.name.trim()
+    const penName = form.penName.trim()
+    const email = form.email.trim()
+    if (!form.genre || !form.experience || !form.bio.trim()) {
+      setFormError('Complete all required writing profile fields.')
       return
     }
     if (!agreedTerms) {
@@ -261,7 +318,7 @@ function AuthorsScreen({ vendor }) {
   }
 
   return (
-    <div className="vd-page">
+    <div className="vd-page vd-authors-page">
       <div className="vd-page-header vd-authors-header">
         <div><h1>Authors</h1><p>Manage authors associated with your store</p></div>
         <div className="vd-authors-stats" aria-label="Author summary">
@@ -440,65 +497,122 @@ function AuthorsScreen({ vendor }) {
               <h2>Add New Author</h2>
               <button type="button" className="vd-modal-close" onClick={() => setShowAdd(false)}>✕</button>
             </div>
-            <form onSubmit={handleAdd}>
+            <form onSubmit={handleAdd} noValidate>
               <div className="vd-modal-body vd-author-form-grid">
-                <label className="vd-field"><span>Full Name <em>*</em></span>
-                  <input value={form.name} onChange={upd('name')} placeholder="Your full name" autoComplete="name" />
-                </label>
-                <label className="vd-field"><span>Pen Name <em>*</em></span>
-                  <input value={form.penName} onChange={upd('penName')} placeholder="J.D. Writer" autoComplete="nickname" />
-                </label>
-                <label className="vd-field vd-author-field-full"><span>Email Address <em>*</em></span>
-                  <div className="vd-author-email-row">
-                    <input type="email" value={form.email} onChange={upd('email')} placeholder="jane@example.com" autoComplete="email" readOnly={emailVerified} disabled={otpBusy} />
-                    <button className="vd-author-otp-button" type="button" onClick={sendEmailOtp} disabled={otpBusy || emailVerified}>
-                      {emailVerified ? 'Verified' : otpSent ? 'Resend' : 'Send Code'}
-                    </button>
-                  </div>
-                  {otpSent && !emailVerified && (
-                    <div className="vd-author-otp-row">
-                      <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" aria-label="Email verification code" />
-                      <button className="vd-author-otp-button" type="button" onClick={verifyEmail} disabled={otpBusy || otp.length !== 6}>Verify Code</button>
+                <div className="vd-author-steps" role="tablist" aria-label="Author signup steps">
+                  <span className={`vd-author-step ${modalStep === 1 ? 'active' : 'done'}`}>
+                    <span className="vd-author-step-num">{modalStep > 1 ? '✓' : '1'}</span>
+                    Personal Information
+                  </span>
+                  <span className={`vd-author-step ${modalStep === 2 ? 'active' : ''}`}>
+                    <span className="vd-author-step-num">2</span>
+                    Writing Profile
+                  </span>
+                </div>
+
+                {modalStep === 1 ? (
+                  <>
+                    <label className="vd-field"><span>Full Name <em>*</em></span>
+                      <input value={form.name} onChange={upd('name')} placeholder="Your full name" autoComplete="name" />
+                    </label>
+                    <label className="vd-field"><span>Pen Name <em>*</em></span>
+                      <input
+                        value={form.penName}
+                        onChange={upd('penName')}
+                        onBlur={() => checkAuthorFieldUnique('penName', form.penName)}
+                        placeholder="J.D. Writer"
+                        autoComplete="nickname"
+                      />
+                      {fieldErrors.penName && <small className="vd-author-field-error">{fieldErrors.penName}</small>}
+                    </label>
+                    <label className="vd-field"><span>Email Address <em>*</em></span>
+                      <input
+                        type="email"
+                        value={form.email}
+                        onChange={upd('email')}
+                        onBlur={() => checkAuthorFieldUnique('email', form.email)}
+                        placeholder="jane@example.com"
+                        autoComplete="email"
+                      />
+                      {fieldErrors.email && <small className="vd-author-field-error">{fieldErrors.email}</small>}
+                    </label>
+                    <label className="vd-field"><span>Phone Number</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={form.phone}
+                        onChange={upd('phone')}
+                        onBlur={() => checkAuthorFieldUnique('phone', form.phone)}
+                        placeholder="10-digit phone number"
+                        autoComplete="tel-national"
+                      />
+                      {fieldErrors.phone && <small className="vd-author-field-error">{fieldErrors.phone}</small>}
+                    </label>
+                    <label className="vd-field"><span>Password <em>*</em></span>
+                      <div className="vd-author-pass-wrap">
+                        <input type={showPassword ? 'text' : 'password'} value={form.password} onChange={upd('password')} placeholder="Create a password" autoComplete="new-password" />
+                        <button type="button" className="vd-author-pass-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            {showPassword
+                              ? <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>
+                              : <><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 3-.4" /></>}
+                          </svg>
+                        </button>
+                      </div>
+                    </label>
+                    <label className="vd-field"><span>Confirm Password <em>*</em></span>
+                      <div className="vd-author-pass-wrap">
+                        <input type={showConfirmPassword ? 'text' : 'password'} value={form.confirmPassword} onChange={upd('confirmPassword')} placeholder="Confirm your password" autoComplete="new-password" />
+                        <button type="button" className="vd-author-pass-toggle" onClick={() => setShowConfirmPassword(v => !v)} aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}>
+                          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            {showConfirmPassword
+                              ? <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>
+                              : <><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 3-.4" /></>}
+                          </svg>
+                        </button>
+                      </div>
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <div className="vd-field"><span>Primary Genre <em>*</em></span>
+                      <ThemedSelect
+                        value={form.genre}
+                        onChange={val => { setForm(prev => ({ ...prev, genre: val })); setFormError('') }}
+                        options={genreOptions}
+                        placeholder="Select a genre"
+                      />
                     </div>
-                  )}
-                  {otpFeedback && <small className={`vd-author-otp-feedback ${emailVerified ? 'verified' : ''}`} role="status">{otpFeedback}</small>}
-                </label>
-                <label className="vd-field"><span>Phone Number</span>
-                  <input type="text" inputMode="numeric" maxLength={10} value={form.phone} onChange={upd('phone')} placeholder="10-digit phone number" autoComplete="tel-national" />
-                </label>
-                <label className="vd-field"><span>Password <em>*</em></span>
-                  <input type="password" value={form.password} onChange={upd('password')} placeholder="Create a password" autoComplete="new-password" />
-                </label>
-                <label className="vd-field"><span>Confirm Password <em>*</em></span>
-                  <input type="password" value={form.confirmPassword} onChange={upd('confirmPassword')} placeholder="Confirm your password" autoComplete="new-password" />
-                </label>
-                <label className="vd-field"><span>Primary Genre <em>*</em></span>
-                  <select value={form.genre} onChange={upd('genre')}>
-                    <option value="">Select a genre</option>
-                    {['Fiction', 'Non-Fiction', 'Mystery & Thriller', 'Romance', 'Science Fiction', 'Fantasy', 'Horror', 'Biography', 'Self-Help', 'Poetry', "Children's", 'History'].map(genre => <option key={genre} value={genre}>{genre}</option>)}
-                  </select>
-                </label>
-                <label className="vd-field"><span>Years of Writing Experience <em>*</em></span>
-                  <select value={form.experience} onChange={upd('experience')}>
-                    <option value="">Select experience</option>
-                    {['Less than 1 year', '1–3 years', '3–5 years', '5–10 years', '10+ years'].map(experience => <option key={experience} value={experience}>{experience}</option>)}
-                  </select>
-                </label>
-                <label className="vd-field"><span>Number of Published Books</span>
-                  <input type="text" inputMode="numeric" value={form.publishedBooks} onChange={upd('publishedBooks')} placeholder="0" />
-                </label>
-                <label className="vd-field vd-author-field-full"><span>Short Biography <em>*</em></span>
-                  <textarea value={form.bio} onChange={upd('bio')} placeholder="Tell readers about yourself, your writing journey, and what inspires you…" rows={4} />
-                </label>
-                <label className="vd-author-terms vd-author-field-full">
-                  <input type="checkbox" checked={agreedTerms} onChange={event => setAgreedTerms(event.target.checked)} />
-                  <span>I agree to the Terms of Service and Privacy Policy <em>*</em></span>
-                </label>
-                {formError && <p style={{margin:'0',color:'#bd554b',fontSize:'11px'}}>{formError}</p>}
+                    <div className="vd-field"><span>Years of Writing Experience <em>*</em></span>
+                      <ThemedSelect
+                        value={form.experience}
+                        onChange={val => { setForm(prev => ({ ...prev, experience: val })); setFormError('') }}
+                        options={experienceOptions}
+                        placeholder="Select experience"
+                      />
+                    </div>
+                    <label className="vd-field vd-author-field-full"><span>Number of Published Books</span>
+                      <input type="text" inputMode="numeric" value={form.publishedBooks} onChange={upd('publishedBooks')} placeholder="0" />
+                    </label>
+                    <label className="vd-field vd-author-field-full"><span>Short Biography <em>*</em></span>
+                      <textarea value={form.bio} onChange={upd('bio')} placeholder="Tell readers about yourself, your writing journey, and what inspires you…" rows={4} />
+                    </label>
+                    <label className="vd-author-terms vd-author-field-full">
+                      <input type="checkbox" checked={agreedTerms} onChange={event => setAgreedTerms(event.target.checked)} />
+                      <span>I agree to the Terms of Service and Privacy Policy <em>*</em></span>
+                    </label>
+                  </>
+                )}
+                {formError && <p className="vd-author-field-full" style={{margin:'0',color:'#bd554b',fontSize:'11px'}}>{formError}</p>}
               </div>
               <div className="vd-modal-foot">
-                <button type="button" className="vd-modal-cancel" onClick={() => setShowAdd(false)}>Cancel</button>
-                <button type="submit" className="vd-modal-submit">Add Author</button>
+                <button type="button" className="vd-modal-cancel" onClick={() => (modalStep === 2 ? (setModalStep(1), setFormError('')) : setShowAdd(false))}>
+                  {modalStep === 2 ? 'Back' : 'Cancel'}
+                </button>
+                <button type="submit" className="vd-modal-submit">
+                  {modalStep === 1 ? 'Next' : 'Add Author'}
+                </button>
               </div>
             </form>
           </div>

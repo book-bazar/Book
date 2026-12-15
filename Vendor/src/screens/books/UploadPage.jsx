@@ -547,7 +547,7 @@ const UPLOAD_PAGE_CSS = `
   font-size: 1.05rem;
   font-weight: 700;
   color: #172b14;
-  margin: 0 0 4px;
+  margin: 0 0 18px;
 }
 
 .upload-fs-section-desc {
@@ -629,6 +629,15 @@ const UPLOAD_PAGE_CSS = `
 .upload-fs-textarea:focus {
   border-color: #54ae44;
   box-shadow: 0 0 0 3px rgba(84, 174, 68, 0.12);
+}
+.upload-fs-input[readonly] {
+  background: #f8fafc;
+  color: #475569;
+  cursor: not-allowed;
+}
+.upload-fs-input[readonly]:focus {
+  border-color: #cbd5e1;
+  box-shadow: none;
 }
 
 .upload-fs-textarea {
@@ -1054,12 +1063,19 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         const { data, error } = await supabase
           .from('authors')
           .select('*')
+          .eq('publisher_type', 'vendor')
           .order('name', { ascending: true })
         if (error) {
           throw new Error(error.message || 'Unable to load authors.')
         }
+        const storeName = String(vendor?.storeName || '').toLocaleLowerCase()
+        const vendorId = String(vendor?._id || vendor?.id || '')
+        const vendorAuthors = (data || []).map(mapAuthorRow).filter(author => (
+          (vendorId && String(author.publisherVendorId || '') === vendorId) ||
+          (storeName && String(author.publisherName || '').toLocaleLowerCase() === storeName)
+        ))
         if (isMounted) {
-          setAuthorsList((data || []).map(mapAuthorRow))
+          setAuthorsList(vendorAuthors)
         }
       } catch (error) {
         if (isMounted) setAuthorsError(error.message || 'Unable to load authors.')
@@ -1067,7 +1083,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
     }
     fetchAuthors()
     return () => { isMounted = false }
-  }, [])
+  }, [vendor?._id, vendor?.id, vendor?.storeName])
 
   const update = (field) => (event) => {
     const val = event && event.target ? event.target.value : event
@@ -1291,7 +1307,6 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         {/* Section 1: General Info */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">General Information</h2>
-          <span className="upload-fs-section-desc">Core metadata, author credentials, and catalog genre.</span>
 
           <div className="upload-fs-form-grid">
             <div className="upload-fs-row-four">
@@ -1319,12 +1334,12 @@ export default function UploadPage({ vendor, onNavigateBack }) {
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Vendor Store (You) * -</span>
+                <span className="upload-fs-notch-label">- Vendor * -</span>
                 <input
                   type="text"
                   className="upload-fs-input"
                   value={form.vendor}
-                  onChange={update('vendor')}
+                  readOnly
                   placeholder="Vendor Name"
                 />
               </div>
@@ -1382,7 +1397,6 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         {/* Section 2: Pricing & Inventory */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Pricing & Inventory</h2>
-          <span className="upload-fs-section-desc">Retail pricing, customer discount percentage, and warehouse stock units.</span>
 
           <div className="upload-fs-form-grid">
             <div className="upload-fs-row-four">
@@ -1444,7 +1458,6 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         {/* Section 3: Manuscript & Uploads */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Book Assets & Documents</h2>
-          <span className="upload-fs-section-desc">Cover artwork, manuscript document, sample preview, and rights certification.</span>
 
           <div className="upload-fs-files-grid">
             {/* 1. Cover Image */}
@@ -1572,7 +1585,6 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         {/* Section 4: Description & Keywords */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Description & Discovery</h2>
-          <span className="upload-fs-section-desc">Synopsis for the storefront reader page and search tags.</span>
 
           <div className="upload-fs-form-grid">
             <div className="upload-fs-notched-field">
@@ -1602,7 +1614,6 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         {/* Section 5: Release Scheduling */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Schedule Publication (Optional)</h2>
-          <span className="upload-fs-section-desc">Set an automated launch date and time. Leave empty to publish immediately.</span>
 
           <div className="upload-fs-form-grid">
             <div className="upload-fs-row-three">

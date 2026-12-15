@@ -174,81 +174,54 @@ export async function registerVendor(form) {
   return { ok: true, data: payload?.data || payload }
 }
 
-export async function addAuthorForVendor(form, vendor) {
-  const email = String(form.email || '').trim().toLowerCase()
-
-  const { data: existing } = await supabase
-    .from('authors')
-    .select('id')
-    .ilike('email', email)
-    .maybeSingle()
-
-  if (existing) {
+export async function addAuthorForVendor(form) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token
+  if (!token) {
     return {
       ok: false,
-      message: 'An author with this email already exists.',
+      message: 'Your session has expired. Please sign in again.',
     }
   }
 
-  // Use a non-persisting auth client so creating an author does not replace the vendor's active session.
-  const isolatedAuthClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
+  const response = await fetch(`${API_BASE_URL}/authors/vendor`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
     },
-  })
-
-  const { data: authData, error: signUpError } = await isolatedAuthClient.auth.signUp({
-    email,
-    password: form.password,
-    options: {
-      data: {
-        role: 'author',
-        name: String(form.name || '').trim(),
-        pen_name: String(form.penName || '').trim(),
-      },
-    },
-  })
-
-  if (signUpError) {
-    return {
-      ok: false,
-      message: signUpError.message || 'Unable to create author account.',
-    }
-  }
-
-  const authorId = await generateFormattedId('author', 'AUT', 2)
-  const dbClient = authData?.session ? isolatedAuthClient : supabase
-  const { data: inserted, error: insertError } = await dbClient
-    .from('authors')
-    .insert({
-      auth_user_id: authData.user?.id || null,
-      author_id: authorId,
+    body: JSON.stringify({
       name: String(form.name || '').trim(),
-      pen_name: String(form.penName || '').trim(),
-      email,
+      penName: String(form.penName || '').trim(),
+      email: String(form.email || '').trim().toLowerCase(),
       phone: String(form.phone || '').trim(),
+      password: String(form.password || ''),
+      confirmPassword: String(form.confirmPassword || ''),
       genre: String(form.genre || '').trim(),
       experience: String(form.experience || '').trim(),
-      published_books: Number(form.publishedBooks || 0),
+      publishedBooks: form.publishedBooks === '' ? 0 : Number(form.publishedBooks || 0),
       bio: String(form.bio || '').trim(),
-      publisher_type: 'vendor',
-      publisher_vendor_id: String(vendor?.id || vendor?._id || ''),
-      publisher_name: String(vendor?.storeName || ''),
-      status: 'pending',
-    })
-    .select('*')
-    .single()
+      termsAccepted: Boolean(form.termsAccepted),
+    }),
+  })
 
-  if (insertError) {
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok || payload?.success === false) {
     return {
       ok: false,
-      message: insertError.message || 'Unable to add author.',
+      message: payload?.message || 'Unable to add author.',
     }
   }
 
-  return { ok: true, data: mapAuthorRow(inserted) }
+  const created = payload?.data || payload
+  return {
+    ok: true,
+    data: {
+      ...created,
+      id: created._id || created.id,
+      authorId: created.authorId || created.author_id || '',
+    },
+  }
 }
 
 // Brevo SMTP email OTP verification endpoints (server-side secret)

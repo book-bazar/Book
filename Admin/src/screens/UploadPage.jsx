@@ -554,7 +554,7 @@ const UPLOAD_PAGE_CSS = `
 }
 
 .upload-fs-section-title {
-  margin: 0 0 6px 0;
+  margin: 0 0 20px 0;
   font-size: 17px;
   font-weight: 700;
   color: #1e293b;
@@ -1755,7 +1755,6 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
         {/* Section 1: General Information */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">General Information</h2>
-          <span className="upload-fs-section-desc">Core metadata and pricing for the book catalog.</span>
 
           <div className="upload-fs-form-grid">
             {/* Row 1: 1. Book Title , 2. ISBN Number , 3. Vendor , 4. Author */}
@@ -1934,7 +1933,6 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
         {/* Section 2: Uploads (Cover Image, Copyrights, Preview Pages, Book file) */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Uploads</h2>
-          <span className="upload-fs-section-desc">Attach book covers, legal rights documents, preview pages, and manuscript.</span>
 
           <div className="upload-fs-uploads-grid">
             {/* 1. Cover Image (.jpg, .png) */}
@@ -2077,9 +2075,6 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
         {/* Section 3: Schedule */}
         <section className="upload-fs-section">
           <h2 className="upload-fs-section-title">Schedule</h2>
-          <span className="upload-fs-section-desc">
-            Set date and time to schedule the book. While scheduled, the book will be stored and will automatically go live in the app at the scheduled time.
-          </span>
 
           <div className="upload-fs-schedule-grid">
             <div className="upload-fs-notched-field">

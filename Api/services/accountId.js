@@ -1,15 +1,15 @@
 const { getSupabaseAdmin } = require('../config/supabase');
 
 const ACCOUNT_ID_CONFIG = {
-  vendor: { prefix: 'BB-V', field: 'vendorId', column: 'vendor_id', table: 'vendors' },
-  author: { prefix: 'BB-A', field: 'authorId', column: 'author_id', table: 'authors' },
-  customer: { prefix: 'BB-CU', field: 'customerId', column: 'customer_id', table: 'users' },
+  vendor: { prefix: 'BB-V', field: 'vendorId', column: 'vendor_id', table: 'vendors', padLength: 2 },
+  author: { prefix: 'BBA', field: 'authorId', column: 'author_id', table: 'authors', padLength: 1 },
+  customer: { prefix: 'BB-CU', field: 'customerId', column: 'customer_id', table: 'users', padLength: 2 },
 };
 
 const formatAccountId = (type, sequence) => {
   const config = ACCOUNT_ID_CONFIG[type];
   if (!config) throw new Error(`Unknown account ID type: ${type}`);
-  return `${config.prefix}${String(sequence).padStart(2, '0')}`;
+  return `${config.prefix}${String(sequence).padStart(config.padLength ?? 2, '0')}`;
 };
 
 const getAccountIdSources = (typeOrModel, maybeType) => {
@@ -61,7 +61,7 @@ const generateNextAccountId = async (typeOrModel, maybeType) => {
   const { data, error } = await supabase.rpc('next_formatted_id', {
     p_counter_name: type,
     p_prefix: config.prefix,
-    p_pad_length: 2,
+    p_pad_length: config.padLength ?? 2,
   });
 
   if (error || !data) {

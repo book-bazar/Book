@@ -46,8 +46,8 @@ export default function DashboardScreen({ author, onAuthorUpdated, onLogout }) {
         style={{
           marginTop: 0,
           paddingTop: 'var(--top-nav-height, 64px)',
-          marginLeft: !isMobile && sidebarOpen ? '240px' : '0',
-          width: !isMobile && sidebarOpen ? 'calc(100% - 240px)' : '100%',
+          marginLeft: !isMobile ? (sidebarOpen ? '240px' : '72px') : '0',
+          width: !isMobile ? (sidebarOpen ? 'calc(100% - 240px)' : 'calc(100% - 72px)') : '100%',
           boxSizing: 'border-box',
           overflowX: 'hidden',
           transition: 'margin-left 0.22s ease, width 0.22s ease',
