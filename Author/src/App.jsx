@@ -8,19 +8,17 @@ import ForgotPasswordScreen from './screens/auth/ForgotPasswordScreen'
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true)
-  const [splashMode] = useState(() => (sessionStorage.getItem('bb_author_intro_seen') ? 'loader' : 'video'))
+  const splashMode = 'video'
   const [view, setView] = useState('login')
   const [notice, setNotice] = useState('')
   const [author, setAuthor] = useState(null)
 
   useEffect(() => {
-    const duration = splashMode === 'video' ? 4000 : 1000
     const timer = window.setTimeout(() => {
-      sessionStorage.setItem('bb_author_intro_seen', '1')
       setShowSplash(false)
-    }, duration)
+    }, 4000)
     return () => window.clearTimeout(timer)
-  }, [splashMode])
+  }, [])
 
   useEffect(() => {
     let active = true

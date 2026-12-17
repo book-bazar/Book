@@ -23,6 +23,18 @@ export default function Dashboard({ onLogout }) {
     return localStorage.getItem('adminActivePage') || 'Dashboard'
   })
   const [settingsInitialTab, setSettingsInitialTab] = useState('general')
+  const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1024 : false))
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true))
+
+  useEffect(() => {
+    const onResize = () => {
+      const mobile = window.innerWidth < 1024
+      setIsMobile(mobile)
+      if (!mobile) setSidebarOpen(true)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const [uploadContext, setUploadContext] = useState(() => {
     try {
@@ -36,6 +48,7 @@ export default function Dashboard({ onLogout }) {
   const handleSelectPage = (nextPage) => {
     setPage(nextPage)
     localStorage.setItem('adminActivePage', nextPage)
+    if (isMobile) setSidebarOpen(false)
   }
 
   const handleNavigateToUpload = (book, mode) => {
@@ -121,14 +134,19 @@ export default function Dashboard({ onLogout }) {
   })
   const activePage = navigation.some(([, label]) => label === page) ? page : navigation[0]?.[1]
 
+  const sidebarWidth = !isMobile ? (sidebarOpen ? '240px' : '72px') : '0px'
+
   return (
-    <div className="dashboard-page top-nav-layout">
+    <div className="dashboard-page top-nav-layout" style={{ '--admin-sidebar-width': sidebarWidth }}>
       <TopNavbar
         navigation={navigation}
         activePage={activePage}
         onSelectPage={handleTopNavSelect}
         onLogout={onLogout}
         signedInAdmin={signedInAdmin}
+        sidebarOpen={sidebarOpen}
+        isMobile={isMobile}
+        onToggleSidebar={() => setSidebarOpen(prev => !prev)}
       />
       <div className="dashboard-main-container">
         {!activePage ? (

@@ -40,7 +40,7 @@ function DiscountTypeSelect({ value, onChange }) {
 
   return (
     <div className="discount-fs-notched-field" ref={containerRef}>
-      <span className="discount-fs-notch-label">- Discount Type * -</span>
+      <span className="discount-fs-notch-label">Discount Type *</span>
       <div
         className={`discount-fs-select-trigger ${isOpen ? 'open' : ''}`}
         onClick={() => setIsOpen(!isOpen)}
@@ -136,7 +136,7 @@ function SearchableBookSelect({ value, selectedTitle, books, onChange }) {
 
   return (
     <div className="discount-fs-notched-field discount-fs-searchable-field" ref={containerRef}>
-      <span className="discount-fs-notch-label">- Books -</span>
+      <span className="discount-fs-notch-label">Books</span>
       <div
         className={`discount-fs-select-trigger ${isOpen ? 'open' : ''}`}
         onClick={() => setIsOpen(!isOpen)}
@@ -705,7 +705,7 @@ export default function DiscountCodeScreen({ discountCode, onClose, onSave, savi
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Start Date * -</span>
+                <span className="discount-fs-notch-label">Start Date *</span>
                 <input
                   type="date"
                   className="discount-fs-input discount-fs-date-input"
@@ -715,7 +715,7 @@ export default function DiscountCodeScreen({ discountCode, onClose, onSave, savi
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- End Date * -</span>
+                <span className="discount-fs-notch-label">End Date *</span>
                 <input
                   type="date"
                   className="discount-fs-input discount-fs-date-input"
@@ -795,7 +795,7 @@ export default function DiscountCodeScreen({ discountCode, onClose, onSave, savi
 
           <div className="discount-fs-schedule-grid">
             <div className="discount-fs-notched-field">
-              <span className="discount-fs-notch-label">- Time -</span>
+              <span className="discount-fs-notch-label">Time</span>
               <ScheduleTimePicker
                 value={form.scheduledTime}
                 onChange={(val) => setForm((prev) => ({ ...prev, scheduledTime: val }))}
@@ -803,7 +803,7 @@ export default function DiscountCodeScreen({ discountCode, onClose, onSave, savi
             </div>
 
             <div className="discount-fs-notched-field">
-              <span className="discount-fs-notch-label">- Date -</span>
+              <span className="discount-fs-notch-label">Date</span>
               <input
                 type="date"
                 className="discount-fs-input discount-fs-date-input"

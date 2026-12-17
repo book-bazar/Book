@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../config/supabase'
 import { mapVendorRow } from '../../services/vendorService'
 import HelpSupportModal from '../../components/common/HelpSupportModal'
+import LegalPoliciesModal, { LEGAL_POLICIES } from '../../components/common/LegalPoliciesModal'
 
 const createProfileForm = vendor => ({
   storeName: vendor?.storeName || '',
@@ -23,6 +24,7 @@ function ProfileScreen({ vendor, onVendorUpdated }) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [supportOpen, setSupportOpen] = useState(false)
+  const [legalPolicy, setLegalPolicy] = useState(null)
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState('')
   const [photoError, setPhotoError] = useState('')
@@ -278,6 +280,18 @@ function ProfileScreen({ vendor, onVendorUpdated }) {
           {saved && <p className="form-message form-message--success" role="status">Profile saved successfully.</p>}
         </form>
       </div>
+      <section className="bb-legal-card" aria-label="Legal and Policies">
+        <h3>Legal &amp; Policies</h3>
+        <p>Review BookBazar’s terms, privacy, data security, and vendor payout policies.</p>
+        <div className="bb-legal-pill-row">
+          {LEGAL_POLICIES.map((policy) => (
+            <button key={policy.id} type="button" className="bb-legal-pill-btn" onClick={() => setLegalPolicy(policy.id)}>
+              {policy.label}
+            </button>
+          ))}
+        </div>
+      </section>
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
       <HelpSupportModal
         open={supportOpen}
         onClose={() => setSupportOpen(false)}

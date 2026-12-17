@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import bookBazarMark from '../../assets/BookBazar logo.svg'
 import { AuthLayout, AuthCardTopbar } from '../../components/common/AuthComponents'
+import LegalPoliciesModal from '../../components/common/LegalPoliciesModal'
 import { AuthInput } from '../../components/forms/AuthFields'
 import { registerVendor, sendVendorSignupEmailOtp, verifySignupEmailOtp } from '../../services/vendorService'
 import { supabase } from '../../config/supabase'
@@ -40,6 +41,7 @@ function Signup({ onLogin }) {
   const [otpFeedback, setOtpFeedback] = useState('')
   const [resendSeconds, setResendSeconds] = useState(0)
   const [fieldErrors, setFieldErrors] = useState({ storeName: '', email: '', phone: '' })
+  const [legalPolicy, setLegalPolicy] = useState(null)
   const otpInputRefs = useRef([])
   const otpVerificationInProgress = useRef(false)
 
@@ -74,7 +76,7 @@ function Signup({ onLogin }) {
     if (!val) return false
     if (field === 'storeName') {
       const { data } = await supabase.from('vendors').select('id').ilike('store_name', val).limit(1).maybeSingle()
-      const msg = data ? 'This store name already exists.' : ''
+      const msg = data ? 'This vendor name already exists.' : ''
       setFieldErrors(current => ({ ...current, storeName: msg }))
       return Boolean(data)
     }
@@ -213,7 +215,7 @@ function Signup({ onLogin }) {
       return
     }
     if (step === 2 && (!businessNamePattern.test(form.storeName.trim()) || !hasDistinctLetters(form.storeName))) {
-      setError('Enter a valid store name using letters or numbers.')
+      setError('Enter a valid vendor name using letters or numbers.')
       return
     }
     if (step === 2 && (!addressPattern.test(form.address.trim()) || form.address.trim().length < 5 || !hasDistinctLetters(form.address))) {
@@ -278,6 +280,7 @@ function Signup({ onLogin }) {
         <p>Your vendor application for <strong>{form.storeName || form.ownerName}</strong> is under review. We&apos;ll reach out to <strong>{form.email}</strong> within 1–2 business days.</p>
         <button className="auth-submit" type="button" onClick={onLogin}>Back To Sign In</button>
       </section>
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
     </AuthLayout>
   )
 
@@ -291,7 +294,7 @@ function Signup({ onLogin }) {
         <form onSubmit={nextStep} noValidate>
           {step === 1 && <div className="signup-grid">
             <AuthInput label="Full Name"        value={form.ownerName}        onChange={upd('ownerName')}        placeholder="Your Full Name"     required autoComplete="name" />
-            <AuthInput label="Store Name"      value={form.storeName}        onChange={upd('storeName')}        onBlur={() => checkVendorFieldUnique('storeName', form.storeName)} error={fieldErrors.storeName} placeholder="Your Store Name"    required maxLength={80} />
+            <AuthInput label="Vendor Name"      value={form.storeName}        onChange={upd('storeName')}        onBlur={() => checkVendorFieldUnique('storeName', form.storeName)} error={fieldErrors.storeName} placeholder="Your Vendor Name"    required maxLength={80} />
             <label className="auth-field vendor-signup-email-field">
               <span>Email Address <em>*</em></span>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -397,15 +400,26 @@ function Signup({ onLogin }) {
             <AuthInput label="State"          value={form.state}     onChange={upd('state')}     placeholder="State"            required />
             <AuthInput label="Pincode"        value={form.pincode}   onChange={upd('pincode')}   placeholder="560001"           required inputMode="numeric" maxLength={6} />
             <AuthInput label="GST / Tax ID"   value={form.taxId}     onChange={upd('taxId')}     placeholder="15-character GSTIN (optional)" maxLength={15} />
+            <div className="bb-legal-footer-links" style={{ gridColumn: '1 / -1', justifyContent: 'flex-start', borderTop: 'none', paddingTop: 0, marginTop: '4px' }}>
+              <span>By submitting, you agree to BookBazar’s</span>
+              <button type="button" className="bb-legal-inline-btn" onClick={() => setLegalPolicy('terms')}>Terms &amp; Conditions</button>
+              <span>,</span>
+              <button type="button" className="bb-legal-inline-btn" onClick={() => setLegalPolicy('privacy')}>Privacy Policy</button>
+              <span>,</span>
+              <button type="button" className="bb-legal-inline-btn" onClick={() => setLegalPolicy('security')}>Data Security Policy</button>
+              <span>&amp;</span>
+              <button type="button" className="bb-legal-inline-btn" onClick={() => setLegalPolicy('payment')}>Payment Terms</button>
+            </div>
           </div>}
           {error && <p className="form-message form-message--error" role="alert">{error}</p>}
           <div className="signup-buttons">
-            <button className="secondary-submit" type="button" onClick={onLogin}>Login</button>
+            <button className="secondary-submit" type="button" onClick={onLogin}>Sign In</button>
             {step > 1 && <button className="back-submit" type="button" onClick={() => setStep(s => s - 1)}>Back</button>}
             <button className="auth-submit" type="submit">{step === 2 ? 'Submit Application' : 'Next'}</button>
           </div>
         </form>
       </section>
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
     </AuthLayout>
   )
 }

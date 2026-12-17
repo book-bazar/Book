@@ -144,15 +144,15 @@ const AUTHORS_PAGE_CSS = `
   min-height: 22px;
   padding: 0 9px;
   border-radius: 999px;
-  color: #166534;
-  background: #dcfce7;
+  color: #1e40af;
+  background: #dbeafe;
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
 }
 .author-publisher-tag--bookbazar {
-  color: #1e40af;
-  background: #dbeafe;
+  color: #166534;
+  background: #dcfce7;
 }
 
 .detail-fs-btn-edit {
@@ -440,7 +440,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
             <div className="discount-fs-form-grid">
               <div className="discount-fs-row-two">
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Author Full Name * -</span>
+                  <span className="discount-fs-notch-label">Author Full Name *</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -451,7 +451,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Pen Name / Pseudonym -</span>
+                  <span className="discount-fs-notch-label">Pen Name / Pseudonym</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -464,7 +464,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
 
               <div className="discount-fs-row-two">
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Email Address * -</span>
+                  <span className="discount-fs-notch-label">Email Address *</span>
                   <input
                     type="email"
                     className="discount-fs-input"
@@ -475,7 +475,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Mobile Phone Number -</span>
+                  <span className="discount-fs-notch-label">Mobile Phone Number</span>
                   <input
                     type="tel"
                     className="discount-fs-input"
@@ -488,7 +488,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
 
               <div className="discount-fs-row-two">
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Primary Genre * -</span>
+                  <span className="discount-fs-notch-label">Primary Genre *</span>
                   <select
                     className="discount-fs-select"
                     value={form.genre}
@@ -507,7 +507,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Published Books Count -</span>
+                  <span className="discount-fs-notch-label">Published Books Count</span>
                   <input
                     type="number"
                     min="0"
@@ -519,7 +519,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Author Website / Social Link -</span>
+                <span className="discount-fs-notch-label">Author Website / Social Link</span>
                 <input
                   type="url"
                   className="discount-fs-input"
@@ -530,7 +530,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
               </div>
 
               <div className="discount-fs-notched-field" style={{ minHeight: '90px' }}>
-                <span className="discount-fs-notch-label">- Author Biography -</span>
+                <span className="discount-fs-notch-label">Author Biography</span>
                 <textarea
                   className="discount-fs-input"
                   rows={3}
@@ -542,7 +542,7 @@ function AuthorEditScreen({ author, onBack, onSave, saving }) {
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Account Status * -</span>
+                <span className="discount-fs-notch-label">Account Status *</span>
                 <select
                   className="discount-fs-select"
                   value={form.status}
@@ -1165,7 +1165,7 @@ export default function AuthorsPage() {
                         className={`author-publisher-tag ${a.publisherType === 'vendor' ? '' : 'author-publisher-tag--bookbazar'}`}
                         title={a.publisherType === 'vendor' ? (a.publisherName || 'Vendor') : 'BookBazar'}
                       >
-                        {a.publisherType === 'vendor' ? 'Vendor' : 'BookBazar'}
+                        {a.publisherType === 'vendor' ? (a.publisherName || 'Vendor') : 'BookBazar'}
                       </span>
                     </td>
                     <td className="col-id">{a.authorId || '—'}</td>

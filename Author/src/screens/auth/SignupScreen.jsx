@@ -3,6 +3,7 @@ import bookBazarMark from '../../assets/BookBazar logo.svg'
 import API_BASE_URL from '../../config/api'
 import { supabase } from '../../config/supabase'
 import { AuthLayout, AuthCardTopbar } from '../../components/auth/AuthLayout'
+import LegalPoliciesModal from '../../components/common/LegalPoliciesModal'
 
 const signupSteps = ['Personal Information', 'Writing Profile']
 const personNamePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u
@@ -39,6 +40,7 @@ export default function Signup({ onLogin }) {
   const [otpMessage, setOtpMessage] = useState('')
   const [resendSeconds, setResendSeconds] = useState(0)
   const [fieldErrors, setFieldErrors] = useState({ penName: '', email: '', phone: '' })
+  const [legalPolicy, setLegalPolicy] = useState(null)
   const otpInputRefs = useRef([])
 
   useEffect(() => {
@@ -563,7 +565,7 @@ export default function Signup({ onLogin }) {
               <div className="author-signup-checks author-signup-full">
                 <label className="author-signup-check">
                   <input type="checkbox" checked={agreedTerms} required aria-invalid={termsError} onChange={event => { setAgreedTerms(event.target.checked); setTermsError(false) }} />
-                  <span>I Agree To The <a href="#" onClick={event => event.preventDefault()}>Terms Of Service</a> And <a href="#" onClick={event => event.preventDefault()}>Privacy Policy</a> <em>*</em></span>
+                  <span>I Agree To The <a href="#" onClick={event => { event.preventDefault(); event.stopPropagation(); setLegalPolicy('terms') }}>Terms &amp; Conditions</a>, <a href="#" onClick={event => { event.preventDefault(); event.stopPropagation(); setLegalPolicy('privacy') }}>Privacy Policy</a>, <a href="#" onClick={event => { event.preventDefault(); event.stopPropagation(); setLegalPolicy('security') }}>Data Security Policy</a> &amp; <a href="#" onClick={event => { event.preventDefault(); event.stopPropagation(); setLegalPolicy('payment') }}>Payment Terms</a> <em>*</em></span>
                 </label>
                 {termsError && <p className="author-signup-terms-error" role="alert">You Must Accept The Terms.</p>}
               </div>
@@ -584,6 +586,7 @@ export default function Signup({ onLogin }) {
           </div>
         </form>
       </section>
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
     </AuthLayout>
   )
 }

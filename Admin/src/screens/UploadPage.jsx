@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { supabase } from '../config/supabase'
 import { BOOK_GENRES } from '../bookGenres'
 
@@ -8,7 +8,7 @@ const languageOptions = ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam']
 const createUploadForm = () => ({
   title: '',
   isbn: '',
-  vendor: '',
+  vendor: 'BookBazar',
   author: '',
   category: 'Fiction',
   format: '.pdf',
@@ -74,10 +74,19 @@ const mapBookToUploadForm = (book) => {
 
 const getUploadFileName = (file) => file?.name || file?.originalName || file?.filename || ''
 
-const uploadBookAsset = async (bucket, file, prefix, isPublic = true) => {
-  const ext = file.name.split('.').pop() || 'bin'
-  const path = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-  const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true })
+const sanitizeUploadFileName = (name = 'file') =>
+  String(name)
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '') || 'file'
+
+const uploadBookAsset = async (bucket, file, folder, isPublic = true) => {
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizeUploadFileName(file.name)}`
+  const { error } = await supabase.storage.from(bucket).upload(path, file, {
+    upsert: false,
+    contentType: file.type || undefined,
+  })
   if (error) throw new Error(error.message || `Failed to upload ${file.name}`)
   const url = isPublic
     ? supabase.storage.from(bucket).getPublicUrl(path)?.data?.publicUrl || path
@@ -110,7 +119,7 @@ function SearchableSelect({ label, value, onChange, options, placeholder, requir
 
   return (
     <div className="upload-fs-notched-field upload-fs-searchable-field" ref={containerRef}>
-      <span className="upload-fs-notch-label">- {label} {required ? '*' : ''} -</span>
+      <span className="upload-fs-notch-label">{label} {required ? '*' : ''}</span>
       <div
         className={`upload-fs-searchable-trigger ${disabled ? 'disabled' : ''} ${isOpen ? 'open' : ''}`}
         onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -228,7 +237,7 @@ function CustomSelect({
 
   return (
     <div className="upload-fs-notched-field upload-fs-custom-select-field" ref={containerRef}>
-      <span className="upload-fs-notch-label">- {label} {required ? '*' : ''} -</span>
+      <span className="upload-fs-notch-label">{label} {required ? '*' : ''}</span>
       <div
         className={`upload-fs-select-trigger ${disabled ? 'disabled' : ''} ${isOpen ? 'open' : ''}`}
         onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -466,12 +475,15 @@ const UPLOAD_PAGE_CSS = `
   transition: all 0.2s ease;
 }
 
-.upload-fs-back-btn:hover,
+.upload-fs-back-btn:hover {
+  color: #54ae44 !important;
+  border-color: #54ae44 !important;
+  background: #f0fdf4 !important;
+}
 .upload-fs-back-btn:hover svg {
   color: #54ae44 !important;
   stroke: #54ae44 !important;
-  border-color: #54ae44 !important;
-  background: #f0fdf4 !important;
+  background: transparent !important;
 }
 
 .upload-fs-title-wrap {
@@ -1329,7 +1341,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
       try {
         const { data: authors, error } = await supabase
           .from('authors')
-          .select('id, author_id, name')
+          .select('id, author_id, name, publisher_type, publisher_vendor_id, publisher_name')
         if (error) {
           throw new Error(error.message || 'Failed to load authors')
         }
@@ -1357,11 +1369,14 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
           throw new Error(error.message || 'Failed to load vendors')
         }
         if (isMounted) {
-          setVendorsList((data || []).map((v) => ({
-            ...v,
-            storeName: v.store_name,
-            ownerName: v.owner_name,
-          })))
+          const dbVendors = (data || [])
+            .map((v) => ({
+              ...v,
+              storeName: v.store_name,
+              ownerName: v.owner_name,
+            }))
+            .filter((v) => (v.storeName || '').trim().toLowerCase() !== 'bookbazar')
+          setVendorsList([{ id: 'bookbazar', storeName: 'BookBazar', ownerName: '' }, ...dbVendors])
         }
       } catch (requestError) {
         if (isMounted) setFeedback({ type: 'error', message: requestError.message || 'Failed to load vendors' })
@@ -1370,6 +1385,35 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
     fetchVendors()
     return () => { isMounted = false }
   }, [])
+
+  const filteredAuthorsList = useMemo(() => {
+    const selectedVendor = String(form.vendor || '').trim()
+    const selectedVendorLower = selectedVendor.toLowerCase()
+    if (!selectedVendorLower) return authorsList
+
+    if (selectedVendorLower === 'bookbazar') {
+      const bbAuthors = authorRecords.filter((a) => {
+        const pubType = String(a.publisher_type || '').trim().toLowerCase()
+        const pubName = String(a.publisher_name || '').trim().toLowerCase()
+        return pubName === 'bookbazar' || (pubType !== 'vendor' && !a.publisher_vendor_id)
+      })
+      return Array.from(new Set(bbAuthors.map((a) => a.name).filter(Boolean)))
+    }
+
+    const matchedVendor = vendorsList.find(
+      (v) => String(v.storeName || v.name || '').trim().toLowerCase() === selectedVendorLower
+    )
+    const vendorAuthors = authorRecords.filter((a) => {
+      if (matchedVendor?.id && a.publisher_vendor_id && String(a.publisher_vendor_id) === String(matchedVendor.id)) {
+        return true
+      }
+      if (matchedVendor?.vendor_id && a.publisher_vendor_id && String(a.publisher_vendor_id) === String(matchedVendor.vendor_id)) {
+        return true
+      }
+      return String(a.publisher_name || '').trim().toLowerCase() === selectedVendorLower
+    })
+    return Array.from(new Set(vendorAuthors.map((a) => a.name).filter(Boolean)))
+  }, [form.vendor, authorRecords, vendorsList, authorsList])
 
   const isView = mode === 'view'
   const isEdit = mode === 'edit'
@@ -1494,18 +1538,18 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
       let imageUrl = form.existingCover || currentBook?.image || ''
 
       if (form.files?.cover) {
-        const uploaded = await uploadBookAsset('book-covers', form.files.cover, 'cover', true)
+        const uploaded = await uploadBookAsset('book-covers', form.files.cover, 'covers', true)
         existingFiles.cover = uploaded
         imageUrl = uploaded.url
       }
       if (form.files?.backCover) {
-        existingFiles.backCover = await uploadBookAsset('book-backcovers', form.files.backCover, 'backcover', true)
+        existingFiles.backCover = await uploadBookAsset('book-backcovers', form.files.backCover, 'backcovers', true)
       }
       if (form.files?.book) {
-        existingFiles.book = await uploadBookAsset('book-pdfs', form.files.book, 'book', false)
+        existingFiles.book = await uploadBookAsset('book-pdfs', form.files.book, 'books', false)
       }
       if (form.files?.preview) {
-        existingFiles.preview = await uploadBookAsset('book-pdfs', form.files.preview, 'preview', false)
+        existingFiles.preview = await uploadBookAsset('book-pdfs', form.files.preview, 'previews', false)
       }
       if (form.files?.copyrights) {
         existingFiles.copyrights = await uploadBookAsset('book-pdfs', form.files.copyrights, 'copyrights', false)
@@ -1760,7 +1804,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
             {/* Row 1: 1. Book Title , 2. ISBN Number , 3. Vendor , 4. Author */}
             <div className="upload-fs-row-four">
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Book Title * -</span>
+                <span className="upload-fs-notch-label">Book Title *</span>
                 <input
                   type="text"
                   className="upload-fs-input"
@@ -1773,7 +1817,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- ISBN Number -</span>
+                <span className="upload-fs-notch-label">ISBN Number</span>
                 <input
                   type="text"
                   className="upload-fs-input"
@@ -1789,7 +1833,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
                 required
                 value={form.vendor}
                 onChange={(val) => {
-                  setForm(prev => ({ ...prev, vendor: val }))
+                  setForm(prev => ({ ...prev, vendor: val, author: '' }))
                   if (feedback) setFeedback(null)
                 }}
                 options={vendorsList}
@@ -1805,7 +1849,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
                   setForm(prev => ({ ...prev, author: val }))
                   if (feedback) setFeedback(null)
                 }}
-                options={authorsList}
+                options={filteredAuthorsList}
                 placeholder="Select or Search Author"
                 disabled={isView}
               />
@@ -1844,7 +1888,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
               />
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Edition -</span>
+                <span className="upload-fs-notch-label">Edition</span>
                 <input
                   type="text"
                   className="upload-fs-input"
@@ -1859,7 +1903,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
             {/* Row 3: 9. Price , 10. Discount Percentage , 11. App Price , 12. Book Stock */}
             <div className="upload-fs-row-four">
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Price (₹) * -</span>
+                <span className="upload-fs-notch-label">Price (₹) *</span>
                 <input
                   type="number"
                   min="0"
@@ -1873,7 +1917,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Discount Percentage (%) -</span>
+                <span className="upload-fs-notch-label">Discount Percentage (%)</span>
                 <input
                   type="number"
                   min="0"
@@ -1888,7 +1932,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- App Price (₹) -</span>
+                <span className="upload-fs-notch-label">App Price (₹)</span>
                 <input
                   type="number"
                   min="0"
@@ -1902,7 +1946,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Book Stock -</span>
+                <span className="upload-fs-notch-label">Book Stock</span>
                 <input
                   type="number"
                   min="0"
@@ -1918,7 +1962,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
 
             {/* 13. Description */}
             <div className="upload-fs-notched-field">
-              <span className="upload-fs-notch-label">- Description -</span>
+              <span className="upload-fs-notch-label">Description</span>
               <textarea
                 className="upload-fs-textarea"
                 placeholder="Write a compelling overview and synopsis of the book..."
@@ -2078,7 +2122,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
 
           <div className="upload-fs-schedule-grid">
             <div className="upload-fs-notched-field">
-              <span className="upload-fs-notch-label">- Time -</span>
+              <span className="upload-fs-notch-label">Time</span>
               <ScheduleTimePicker
                 value={form.scheduledTime}
                 onChange={(val) => setForm((prev) => ({ ...prev, scheduledTime: val }))}
@@ -2087,7 +2131,7 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
             </div>
 
             <div className="upload-fs-notched-field">
-              <span className="upload-fs-notch-label">- Date -</span>
+              <span className="upload-fs-notch-label">Date</span>
               <input
                 type="date"
                 className="upload-fs-input upload-fs-date-input"

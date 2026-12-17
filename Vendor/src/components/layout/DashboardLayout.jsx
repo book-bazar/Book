@@ -12,6 +12,7 @@ import ProfileScreen from '../../screens/profile/ProfileScreen'
 
 function DashboardLayout({ vendor, onVendorUpdated, onLogout }) {
   const [page, setPage] = useState('Dashboard')
+  const [bookContext, setBookContext] = useState(null)
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1024 : false))
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true))
 
@@ -26,6 +27,7 @@ function DashboardLayout({ vendor, onVendorUpdated, onLogout }) {
   }, [])
 
   const handleSelectPage = (nextPage) => {
+    setBookContext(null)
     setPage(nextPage)
     if (isMobile) setSidebarOpen(false)
   }
@@ -56,9 +58,27 @@ function DashboardLayout({ vendor, onVendorUpdated, onLogout }) {
           transition: 'margin-left 0.22s ease, width 0.22s ease',
         }}
       >
-        {page === 'Dashboard'   && <DashboardScreen vendor={vendor} onNavigate={setPage} />}
-        {page === 'Uploads'     && <UploadPage vendor={vendor} onNavigateBack={() => setPage('Dashboard')} />}
-        {page === 'My Books'    && <BooksScreen vendor={vendor} onNavigate={setPage} />}
+        {page === 'Dashboard'   && <DashboardScreen vendor={vendor} onNavigate={handleSelectPage} />}
+        {page === 'Uploads'     && (
+          <UploadPage
+            vendor={vendor}
+            context={bookContext}
+            onNavigateBack={() => {
+              const fromBooks = Boolean(bookContext)
+              setBookContext(null)
+              setPage(fromBooks ? 'My Books' : 'Dashboard')
+            }}
+          />
+        )}
+        {page === 'My Books'    && (
+          <BooksScreen
+            vendor={vendor}
+            onOpenBook={(book, mode) => {
+              setBookContext({ book, mode })
+              setPage('Uploads')
+            }}
+          />
+        )}
         {page === 'Reviews'     && <ReviewsScreen vendor={vendor} />}
         {page === 'Earnings'    && <EarningsScreen vendor={vendor} />}
         {page === 'Live Stream' && <LiveStreamingScreen />}

@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 const { getSupabaseAdmin } = require('../config/supabase');
 const { sendError, sendSuccess } = require('../utils/response');
+const { sendSupportReplyEmail } = require('../services/emailService');
+const { fetchSupportInboxEmails } = require('../services/supportMailService');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isValidUuid = id => typeof id === 'string' && UUID_REGEX.test(id.trim());
@@ -46,20 +48,27 @@ const normalizeStatus = status => {
   return null;
 };
 
-const formatTicket = (ticket, user) => ({
-  id: String(ticket.id),
-  ticketId: ticket.ticket_id,
-  userId: String(ticket.user_id),
-  name: user?.name || 'Unknown Customer',
-  email: user?.email || '',
-  subject: ticket.subject,
-  category: ticket.category || '',
-  message: ticket.message || '',
-  priority: ticket.priority || 'Medium',
-  status: normalizeStatus(ticket.status) || 'Open',
-  note: ticket.note || '',
-  createdAt: ticket.created_at || ticket.updated_at || null,
-});
+const formatTicket = (ticket, user) => {
+  const firstMsg = Array.isArray(ticket.messages) ? ticket.messages[0] : null;
+  const fallbackName = firstMsg?.senderName || '';
+  const fallbackEmail = firstMsg?.senderEmail || '';
+  const source = firstMsg?.source || (String(ticket.note || '').includes('[mail-id:') ? 'email' : 'app');
+  return {
+    id: String(ticket.id),
+    ticketId: ticket.ticket_id,
+    userId: ticket.user_id ? String(ticket.user_id) : '',
+    name: user?.name || fallbackName || 'Unknown Customer',
+    email: user?.email || fallbackEmail || '',
+    source,
+    subject: ticket.subject,
+    category: ticket.category || '',
+    message: ticket.message || '',
+    priority: ticket.priority || 'Medium',
+    status: normalizeStatus(ticket.status) || 'Open',
+    note: ticket.note || '',
+    createdAt: ticket.created_at || ticket.updated_at || null,
+  };
+};
 
 const formatMessage = message => ({
   id: String(message.id || message._id || `${message.senderRole}-${message.createdAt}`),
@@ -473,6 +482,285 @@ const deleteAdminSupportTicket = async (req, res) => {
   }
 };
 
+const syncSupportMailInbox = async (req, res) => {
+  try {
+    const result = await fetchSupportInboxEmails({ limit: 40 });
+    if (!result.configured) {
+      return sendSuccess(res, 200, 'IMAP mailbox is not configured yet', {
+        configured: false,
+        synced: 0,
+        emails: [],
+      });
+    }
+
+    const supabase = getSupabaseAdmin();
+    const { data: existingTickets, error: existingErr } = await supabase
+      .from('support_tickets')
+      .select('id, note, messages');
+    if (existingErr) throw new Error(existingErr.message);
+
+    const seenMessageIds = new Set();
+    for (const ticket of existingTickets || []) {
+      const noteMatch = String(ticket.note || '').match(/\[mail-id:([^\]]+)\]/);
+      if (noteMatch?.[1]) seenMessageIds.add(noteMatch[1].trim());
+      if (Array.isArray(ticket.messages)) {
+        for (const m of ticket.messages) {
+          if (m?.mailMessageId) seenMessageIds.add(String(m.mailMessageId).trim());
+        }
+      }
+    }
+
+    let synced = 0;
+    const unsavedEmails = [];
+
+    for (const mail of result.emails) {
+      if (seenMessageIds.has(mail.messageId)) continue;
+      seenMessageIds.add(mail.messageId);
+
+      let matchedUser = null;
+      if (mail.senderEmail) {
+        const { data: userRow } = await supabase
+          .from('users')
+          .select('id, name, email')
+          .ilike('email', mail.senderEmail)
+          .maybeSingle();
+        matchedUser = userRow || null;
+      }
+
+      const initialMessage = {
+        id: crypto.randomUUID(),
+        senderId: matchedUser?.id ? String(matchedUser.id) : mail.senderEmail,
+        senderRole: 'customer',
+        senderName: mail.senderName,
+        senderEmail: mail.senderEmail,
+        source: 'email',
+        mailMessageId: mail.messageId,
+        text: mail.message,
+        createdAt: mail.createdAt,
+      };
+
+      const ticketId = await nextSupportTicketId();
+      const { error: insertError } = await supabase
+        .from('support_tickets')
+        .insert({
+          ticket_id: ticketId,
+          user_id: matchedUser?.id || null,
+          subject: mail.subject || 'Support Inquiry',
+          category: mail.category || 'Email Inquiry',
+          message: mail.message,
+          priority: 'Medium',
+          status: 'open',
+          note: `[mail-id:${mail.messageId}]`,
+          messages: [initialMessage],
+          created_at: mail.createdAt,
+        });
+
+      if (insertError) {
+        console.warn('[SupportTicketController] Could not persist mail ticket to DB:', insertError.message);
+        unsavedEmails.push({
+          id: `mail-${mail.uid}-${Date.now()}`,
+          ticketId,
+          userId: '',
+          name: mail.senderName,
+          email: mail.senderEmail,
+          source: 'email',
+          subject: mail.subject,
+          category: mail.category,
+          message: mail.message,
+          priority: 'Medium',
+          status: 'Open',
+          note: '',
+          createdAt: mail.createdAt,
+          messages: [initialMessage],
+        });
+      } else {
+        synced += 1;
+      }
+    }
+
+    return sendSuccess(
+      res,
+      200,
+      synced > 0 ? `Synced ${synced} new support email(s)` : 'Support inbox is up to date',
+      {
+        configured: true,
+        synced,
+        totalScanned: result.emails.length,
+        unsavedEmails,
+      }
+    );
+  } catch (error) {
+    console.error('[SupportTicketController] Failed to sync support mail inbox.', error);
+    return sendError(res, 500, error?.message || 'Unable to sync support mailbox');
+  }
+};
+
+const replySupportTicketByMail = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const customTo = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
+    const customSubject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
+    const markResolved = Boolean(req.body?.markResolved);
+
+    if (!text) return sendError(res, 400, 'Reply message is required');
+    if (text.length > 4000) return sendError(res, 400, 'Reply must be 4000 characters or fewer');
+
+    let ticket = null;
+    let user = null;
+    const supabase = getSupabaseAdmin();
+
+    if (isValidUuid(id)) {
+      const { data: ticketRow, error: ticketErr } = await supabase
+        .from('support_tickets')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (ticketErr) throw new Error(ticketErr.message);
+      ticket = ticketRow;
+
+      if (ticket?.user_id && isValidUuid(String(ticket.user_id))) {
+        const { data: userRow } = await supabase
+          .from('users')
+          .select('id, name, email')
+          .eq('id', ticket.user_id)
+          .maybeSingle();
+        user = userRow || null;
+      }
+    }
+
+    const firstMsg = Array.isArray(ticket?.messages) ? ticket.messages[0] : null;
+    const recipientEmail = customTo || user?.email || firstMsg?.senderEmail || '';
+    if (!recipientEmail) {
+      return sendError(res, 400, 'Recipient email address is required to send mail reply');
+    }
+
+    const customerName = user?.name || firstMsg?.senderName || 'Customer';
+    const mailSubject = customSubject || ticket?.subject || 'BookBazar Support';
+
+    await sendSupportReplyEmail({
+      to: recipientEmail,
+      customerName,
+      ticketId: ticket?.ticket_id || '',
+      subject: mailSubject,
+      replyText: text,
+      originalMessage: ticket?.message || '',
+    });
+
+    const newMessage = {
+      id: crypto.randomUUID(),
+      senderId: String(req.user?.id || ''),
+      senderRole: 'admin',
+      senderName: req.user?.name || 'BookBazar Support',
+      via: 'email',
+      to: recipientEmail,
+      subject: mailSubject,
+      text,
+      createdAt: new Date().toISOString(),
+    };
+
+    let updatedTicketPayload = null;
+    if (ticket) {
+      const existingMessages = Array.isArray(ticket.messages) ? ticket.messages : getTicketMessages(ticket);
+      const nextMessages = [...existingMessages, newMessage];
+      const currentNorm = normalizeStatus(ticket.status);
+      const nextStatus = markResolved
+        ? 'Resolved'
+        : currentNorm === 'Open'
+          ? 'In Progress'
+          : ticket.status;
+
+      const { data: updatedRow, error: updateErr } = await supabase
+        .from('support_tickets')
+        .update({
+          messages: nextMessages,
+          status: nextStatus,
+        })
+        .eq('id', ticket.id)
+        .select('*')
+        .single();
+      if (updateErr) throw new Error(updateErr.message);
+      updatedTicketPayload = formatTicket(updatedRow, user);
+    }
+
+    return sendSuccess(res, 200, `Email reply sent to ${recipientEmail}`, {
+      message: formatMessage(newMessage),
+      ticket: updatedTicketPayload,
+    });
+  } catch (error) {
+    console.error('[SupportTicketController] Failed to send email reply.', error);
+    return sendError(res, 500, error?.message || 'Unable to send email reply');
+  }
+};
+
+const getSupportMailInbox = async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const result = await fetchSupportInboxEmails({ limit: 50 });
+    if (!result.configured) {
+      return sendSuccess(res, 200, 'IMAP mailbox is not configured yet', {
+        configured: false,
+        mails: [],
+      });
+    }
+
+    const mails = (result.emails || []).map((mail, idx) => ({
+      id: mail.messageId || `mail-${mail.uid || idx}`,
+      uid: mail.uid,
+      messageId: mail.messageId,
+      name: mail.senderName || 'Support Inquiry',
+      email: mail.senderEmail || '',
+      phone: mail.phone || '',
+      category: mail.category || '',
+      subject: mail.subject || 'Support Inquiry',
+      message: mail.message || '',
+      createdAt: mail.createdAt || new Date().toISOString(),
+    }));
+
+    return sendSuccess(res, 200, `Fetched ${mails.length} support email(s)`, {
+      configured: true,
+      mails,
+    });
+  } catch (error) {
+    console.error('[SupportTicketController] Failed to fetch support mail inbox.', error);
+    return sendError(res, 500, error?.message || 'Unable to fetch support mailbox');
+  }
+};
+
+const sendSupportMailReplyDirect = async (req, res) => {
+  try {
+    const to = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
+    const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const customerName = typeof req.body?.customerName === 'string' ? req.body.customerName.trim() : '';
+    const originalMessage = typeof req.body?.originalMessage === 'string' ? req.body.originalMessage.trim() : '';
+
+    if (!to) return sendError(res, 400, 'Recipient email address is required');
+    if (!text) return sendError(res, 400, 'Reply message is required');
+    if (text.length > 4000) return sendError(res, 400, 'Reply must be 4000 characters or fewer');
+
+    await sendSupportReplyEmail({
+      to,
+      customerName,
+      ticketId: '',
+      subject: subject || 'BookBazar Support',
+      replyText: text,
+      originalMessage,
+    });
+
+    return sendSuccess(res, 200, `Email reply sent to ${to}`, {
+      id: crypto.randomUUID(),
+      to,
+      subject: subject || 'BookBazar Support',
+      text,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('[SupportTicketController] Failed to send direct mail reply.', error);
+    return sendError(res, 500, error?.message || 'Unable to send email reply');
+  }
+};
+
 module.exports = {
   createSupportTicket,
   deleteAdminSupportTicket,
@@ -480,7 +768,11 @@ module.exports = {
   getAdminSupportTickets,
   getCustomerSupportTicketMessages,
   getCustomerSupportTickets,
+  getSupportMailInbox,
+  replySupportTicketByMail,
   sendAdminSupportTicketMessage,
   sendCustomerSupportTicketMessage,
+  sendSupportMailReplyDirect,
+  syncSupportMailInbox,
   updateAdminSupportTicket,
 };

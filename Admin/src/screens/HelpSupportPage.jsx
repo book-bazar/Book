@@ -1,22 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { API_BASE_URL } from '../constants'
 import { supabase } from '../config/supabase'
 import Icon from './components/Icon'
 import { getInitials } from './CustomersPage'
 import { BOOKS_PAGE_CSS } from './BooksPage'
 
 const HELP_SUPPORT_CSS = `
-/* ── Help & Support Page ── */
+/* ── Help & Support Mail Inbox ── */
 .help-support-page {
   position: fixed;
   inset: var(--top-nav-height, 64px) 0 0 0 !important;
-  left: 0 !important;
-  margin-left: 0 !important;
-  width: 100% !important;
+  height: calc(100vh - var(--top-nav-height, 64px)) !important;
+  min-height: 0 !important;
+  overflow: hidden;
+  transition: left 0.22s ease;
   display: flex;
   flex-direction: column;
-  background: #fff;
-  overflow: visible;
+}
+
+@media (min-width: 1024px) {
+  body.sidebar-open .help-support-page { left: 240px !important; }
+  body.sidebar-collapsed .help-support-page { left: 72px !important; }
 }
 
 .help-support-page > * {
@@ -32,7 +37,7 @@ const HELP_SUPPORT_CSS = `
 
 .help-books-table {
   width: 100%;
-  min-width: 1270px;
+  min-width: 860px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -43,39 +48,42 @@ const HELP_SUPPORT_CSS = `
   padding: 0 12px;
 }
 
-.help-books-table .hs-col-id { width: 105px; }
-.help-books-table .hs-col-customer { width: 185px; }
-.help-books-table .hs-col-email { width: 220px; }
-.help-books-table .hs-col-subject { width: 320px; }
-.help-books-table .hs-col-priority { width: 110px; text-align: center; }
-.help-books-table .hs-col-date { width: 125px; }
-.help-books-table .hs-col-status { width: 130px; text-align: center; }
-.help-books-table .hs-col-actions { width: 75px; text-align: center; }
+.help-books-table .hs-col-sno { width: 64px; text-align: center; }
+.help-books-table .hs-col-customer { width: 190px; }
+.help-books-table .hs-col-email { width: 210px; }
+.help-books-table .hs-col-subject { width: 210px; }
+.help-books-table .hs-col-message { width: 240px; }
+.help-books-table .hs-col-date { width: 120px; }
+.help-books-table .hs-col-actions { width: 120px; text-align: center; }
 
-.help-books-table th.hs-col-priority,
-.help-books-table td.hs-col-priority,
-.help-books-table th.hs-col-status,
-.help-books-table td.hs-col-status,
-.help-books-table th.hs-col-actions,
-.help-books-table td.hs-col-actions {
-  text-align: center;
-}
-
-.help-ticket-id {
-  font-size: 12px;
-  font-weight: 700;
-  color: #1e2a24;
-  font-family: var(--dashboard-font);
-}
-
-.help-subject-text {
+.help-subject-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
   color: #1f2937;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.help-subject-btn:hover {
+  color: #54ae44;
+  text-decoration: underline;
+}
+
+.help-message-preview {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: #64748b;
+  font-size: 12px;
 }
 
 .help-email-text {
@@ -110,81 +118,93 @@ const HELP_SUPPORT_CSS = `
 .help-support-page .cust-identity strong {
   overflow: hidden;
   color: #1e2a24;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.help-priority-pill {
+.hs-reply-row-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 64px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 11px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-.help-priority-pill.high { color: #dc2626; background: #fee2e2; }
-.help-priority-pill.medium { color: #d97706; background: #fef3c7; }
-.help-priority-pill.low { color: #0284c7; background: #e0f2fe; }
-
-.help-status-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 82px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 700;
-}
-.help-status-pill.request { color: #2563eb; background: #eff6ff; }
-.help-status-pill.in-progress { color: #d97706; background: #fef3c7; }
-.help-status-pill.resolved { color: #38842c; background: #edf8eb; }
-.help-status-pill.rejected { color: #b91c1c; background: #fef2f2; }
-
-.help-ticket-link {
-  padding: 0;
-  border: 0;
-  color: #38842c;
-  background: none;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d4ebd0;
+  border-radius: 8px;
+  background: #f4faf3;
+  color: #2e6924;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
 }
 
+.hs-reply-row-btn:hover {
+  background: #54ae44;
+  border-color: #54ae44;
+  color: #ffffff;
+}
+
+.hs-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.hs-sync-mail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d4ebd0;
+  border-radius: 10px;
+  background: #f4faf3;
+  color: #2e6924;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.hs-sync-mail-btn:hover:not(:disabled) {
+  background: #54ae44;
+  border-color: #54ae44;
+  color: #ffffff;
+}
+
+.hs-sync-mail-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* ── Mail View & Reply Modal ── */
 .hs-conversation-overlay {
   position: fixed;
   inset: 0;
-  z-index: 10000;
-  display: grid;
-  place-items: center;
-  padding: 22px;
-  background: rgba(14, 31, 23, 0.58);
-  backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
 }
 
 .hs-conversation-modal {
   display: flex;
   flex-direction: column;
-  width: min(900px, calc(100vw - 40px));
-  max-width: 900px;
-  max-height: min(860px, 92vh);
+  width: min(860px, 100%);
+  max-height: min(760px, calc(100vh - 40px));
   overflow: hidden;
-  margin: 0;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  border-radius: 22px;
-  background: linear-gradient(145deg, #fff 0%, #fbfdfb 100%);
-  box-shadow: 0 34px 100px rgba(11, 35, 22, 0.34);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 28px 64px rgba(15, 23, 42, 0.25);
+  font-family: var(--dashboard-font);
 }
 
 .hs-conversation-header {
@@ -192,39 +212,41 @@ const HELP_SUPPORT_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 0;
-  padding: 23px 28px;
+  padding: 20px 24px 18px;
   border-bottom: 1px solid #edf2ee;
-  background: radial-gradient(ellipse at 10% 0%, rgba(84, 174, 68, 0.12), transparent 55%), #fff;
 }
 
 .hs-conversation-title {
-  margin: 7px 0 0;
+  margin: 0;
   color: #172a1e;
-  font-size: 20px;
-  font-weight: 750;
-  letter-spacing: -0.3px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.hs-conversation-subtitle {
+  margin: 4px 0 0;
+  color: #647b69;
+  font-size: 12px;
 }
 
 .hs-conversation-close {
   display: grid;
   place-items: center;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #d1d5db;
-  border-radius: 9px;
-  color: #4b5563;
-  background: #fff;
-  font-size: 21px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 1px solid #dfe8e1;
+  border-radius: 10px;
+  color: #536757;
+  background: transparent;
+  font-size: 20px;
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .hs-conversation-close:hover {
   border-color: #b9dcb4;
   color: #38842c;
-  background: #f0f8ef;
 }
 
 .hs-conversation-content {
@@ -235,18 +257,18 @@ const HELP_SUPPORT_CSS = `
 }
 
 .hs-conversation-sidebar {
-  padding: 23px 20px;
+  padding: 22px 20px;
   border-right: 1px solid #edf2ee;
-  background: linear-gradient(180deg, #f8fbf8 0%, #f5f8f5 100%);
+  overflow-y: auto;
 }
 
 .hs-conversation-section-label {
   display: block;
-  margin: 0 0 11px;
-  color: #89978d;
+  margin: 0 0 10px;
+  color: #5f7565;
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -255,440 +277,360 @@ const HELP_SUPPORT_CSS = `
   align-items: center;
   gap: 11px;
   padding: 13px;
-  border: 1px solid #e8eee8;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 5px 18px rgba(31, 53, 39, 0.04);
+  border: 1px solid #e4ebe4;
+  border-radius: 13px;
+  background: #f9fbf9;
 }
 
 .hs-customer-avatar {
   display: grid;
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
   place-items: center;
-  border-radius: 13px;
-  color: #fff;
-  background: linear-gradient(145deg, #6cc45a, #3e9631);
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 50%;
+  background: #edf8eb;
+  color: #38842c;
   font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 5px 12px rgba(84, 174, 68, 0.2);
+  font-weight: 700;
 }
 
 .hs-customer-details { min-width: 0; }
-.hs-customer-details strong,
+.hs-customer-details strong {
+  display: block;
+  color: #172a1e;
+  font-size: 13px;
+  font-weight: 700;
+}
 .hs-customer-details span {
   display: block;
   overflow: hidden;
+  color: #647b69;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.hs-customer-details strong { color: #22372a; font-size: 12px; }
-.hs-customer-details span { margin-top: 3px; color: #839087; font-size: 10px; }
 
-.hs-ticket-meta {
-  display: grid;
-  gap: 15px;
-  margin-top: 23px;
-}
-.hs-ticket-meta-item strong,
-.hs-ticket-meta-item span { display: block; }
+.hs-ticket-meta { margin-top: 18px; }
+.hs-ticket-meta-item + .hs-ticket-meta-item { margin-top: 14px; }
 .hs-ticket-meta-item strong {
-  margin-bottom: 5px;
-  color: #89978d;
-  font-size: 10px;
+  display: block;
+  color: #172a1e;
+  font-size: 11.5px;
   font-weight: 700;
-  text-transform: uppercase;
 }
-.hs-ticket-meta-item > span { color: #35493b; font-size: 12px; font-weight: 600; }
-.hs-conversation-priority { margin-top: 6px; }
+.hs-ticket-meta-item span {
+  display: block;
+  margin-top: 3px;
+  color: #647b69;
+  font-size: 12px;
+}
 
 .hs-conversation-main {
   display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
-  flex-direction: column;
-  padding: 20px 24px 18px;
+  padding: 20px 24px 20px;
 }
 
 .hs-original-message {
-  margin-bottom: 15px;
-  padding: 13px 15px;
-  border: 1px solid #e3eee1;
-  border-left: 3px solid #54ae44;
-  border-radius: 0 12px 12px 0;
-  background: #f5faf4;
+  padding: 14px 16px;
+  border: 1px solid #e5ece6;
+  border-radius: 13px;
+  background: #f9fbf9;
+  max-height: 220px;
+  overflow-y: auto;
 }
-.hs-original-message .hs-conversation-section-label { margin-bottom: 6px; }
+
 .hs-original-message p {
   margin: 0;
-  color: #344a39;
-  font-size: 12px;
-  line-height: 1.55;
+  color: #1f3325;
+  font-size: 13px;
+  line-height: 1.6;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
-.hs-conversation-actions {
+.hs-sent-replies {
+  margin-top: 14px;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.hs-sent-reply-item {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #54ae44;
+  color: #ffffff;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.hs-sent-reply-item strong {
+  display: block;
+  font-size: 10.5px;
+  opacity: 0.9;
+  margin-bottom: 4px;
+}
+
+.hs-mail-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #dce6e0;
+  border-radius: 12px;
+  background: #fafcf9;
+}
+
+.hs-mail-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.hs-mail-input,
+.hs-mail-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #dce6e0;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font: 13px var(--dashboard-font);
+  color: #172a1e;
+  background: #ffffff;
+  outline: none;
+}
+
+.hs-mail-input:focus,
+.hs-mail-textarea:focus {
+  border-color: #54ae44;
+}
+
+.hs-mail-footer {
+  display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 13px;
-  padding-top: 14px;
-  border-top: 1px solid #edf2ee;
 }
 
-.hs-conversation-actions button {
-  min-height: 40px;
+.hs-mail-close-btn {
+  height: 38px;
   padding: 0 16px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  color: #38842c;
-  background: #fff;
-  font: 600 13px var(--dashboard-font);
+  border: 1px solid #dce5de;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #324638;
+  font-size: 12.5px;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.hs-conversation-actions button:last-child {
-  border-color: #54ae44;
-  color: #fff;
+.hs-mail-send-btn {
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9px;
   background: #54ae44;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.hs-conversation-actions button:disabled {
-  opacity: 0.65;
+.hs-mail-send-btn:hover:not(:disabled) {
+  background: #469837;
+}
+
+.hs-mail-send-btn:disabled {
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
-.hs-conversation-messages {
-  flex: 1;
-  min-height: 180px;
-  max-height: min(48vh, 500px);
-  overflow-y: auto;
-  padding: 16px;
-  border: 1px solid #e8eee8;
-  border-radius: 15px;
-  background:
-    radial-gradient(circle at 1px 1px, rgba(89, 132, 96, 0.075) 1px, transparent 0) 0 0 / 18px 18px,
-    #f8faf8;
-}
-.hs-chat-message { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 15px; }
-.hs-chat-message:last-child { margin-bottom: 0; }
-.hs-chat-message.customer { justify-content: flex-start; }
-.hs-chat-message.admin { justify-content: flex-end; }
-.hs-chat-bubble {
-  max-width: min(78%, 540px);
-  padding: 11px 14px 9px;
-  border-radius: 15px;
-  overflow-wrap: anywhere;
-  box-shadow: 0 4px 12px rgba(31, 53, 39, 0.055);
-}
-.hs-chat-message.customer .hs-chat-bubble {
-  border: 1px solid #e7ece8;
-  border-bottom-left-radius: 5px;
-  background: #fff;
-}
-.hs-chat-message.admin .hs-chat-bubble {
-  border: 1px solid #d5ead1;
-  border-bottom-right-radius: 5px;
-  background: linear-gradient(145deg, #eaf7e7, #e2f2df);
-}
-.hs-chat-sender { color: #38842c; font-size: 10px; font-weight: 750; }
-.hs-chat-bubble p { margin: 5px 0 7px; color: #26352b; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
-.hs-chat-bubble time { display: block; color: #8b978e; font-size: 9px; text-align: right; }
-.hs-conversation-placeholder { color: #647b69; font-size: 12px; text-align: center; }
-.hs-conversation-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
-  color: #b91c1c;
-  background: #fff7f7;
-  font-size: 12px;
-}
-.hs-conversation-error button {
-  flex: 0 0 auto;
-  border: 0;
-  color: #38842c;
-  background: transparent;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.hs-chat-composer {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  margin-top: 13px;
-  padding: 8px;
-  border: 1px solid #e4ebe4;
-  border-radius: 15px;
-  background: #fff;
-  box-shadow: 0 5px 18px rgba(31, 53, 39, 0.045);
-}
-.hs-chat-composer textarea {
-  flex: 1;
-  resize: none;
-  min-height: 42px;
-  max-height: 120px;
-  padding: 9px 11px;
-  border: 0;
-  outline: 0;
-  border-radius: 9px;
-  font: inherit;
-  font-size: 13px;
-}
-.hs-chat-composer button {
-  min-width: 88px;
-  height: 42px;
-  padding: 0 17px;
-  border: 0;
-  border-radius: 11px;
-  color: white;
-  background: linear-gradient(135deg, #61b94f, #429a35);
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 5px 12px rgba(67, 151, 53, 0.2);
-}
-.hs-chat-composer button:disabled { background: #a9cda6; cursor: not-allowed; }
-.hs-conversation-closed {
-  margin-top: 13px;
-  padding: 12px;
-  border: 1px solid #e4ebe4;
-  border-radius: 11px;
-  color: #64748b;
-  background: #f6f8f6;
-  font-size: 12px;
-  text-align: center;
+/* Dark Mode */
+html[data-theme="dark"] .help-subject-btn,
+html[data-theme="dark"] .help-support-page .cust-identity strong {
+  color: #f5f5f5 !important;
 }
 
-@media (max-width: 560px) {
-  .hs-conversation-overlay { padding: 10px; }
-  .hs-conversation-modal { width: calc(100vw - 20px); max-height: 96vh; border-radius: 16px; }
-  .hs-conversation-header { padding: 16px; }
+html[data-theme="dark"] .help-subject-btn:hover {
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .help-email-text,
+html[data-theme="dark"] .help-message-preview {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .hs-sync-mail-btn,
+html[data-theme="dark"] .hs-reply-row-btn {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .hs-sync-mail-btn:hover:not(:disabled),
+html[data-theme="dark"] .hs-reply-row-btn:hover {
+  background: #54ae44 !important;
+  border-color: #54ae44 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .hs-conversation-modal {
+  background: #111111 !important;
+  border: 1px solid #262626 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .hs-conversation-header,
+html[data-theme="dark"] .hs-conversation-sidebar {
+  border-color: #262626 !important;
+}
+
+html[data-theme="dark"] .hs-conversation-title,
+html[data-theme="dark"] .hs-customer-details strong,
+html[data-theme="dark"] .hs-ticket-meta-item strong,
+html[data-theme="dark"] .hs-original-message p {
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .hs-customer-card,
+html[data-theme="dark"] .hs-original-message,
+html[data-theme="dark"] .hs-mail-composer {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #e5e5e5 !important;
+}
+
+html[data-theme="dark"] .hs-mail-input,
+html[data-theme="dark"] .hs-mail-textarea {
+  background: #0a0a0a !important;
+  border-color: #2a2a2a !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .hs-mail-close-btn,
+html[data-theme="dark"] .hs-conversation-close {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #ededed !important;
+}
+
+@media (max-width: 720px) {
   .hs-conversation-content { grid-template-columns: 1fr; overflow-y: auto; }
-  .hs-conversation-sidebar { padding: 14px 16px; border-right: 0; border-bottom: 1px solid #edf2ee; }
-  .hs-conversation-sidebar > .hs-conversation-section-label,
-  .hs-conversation-sidebar .hs-ticket-meta { display: none; }
-  .hs-conversation-main { padding: 14px 16px 16px; }
-  .hs-conversation-messages { min-height: 160px; max-height: 42vh; }
-  .hs-chat-bubble { max-width: 92%; }
-  .hs-chat-composer button { min-width: 68px; padding: 0 11px; }
+  .hs-conversation-sidebar { border-right: 0; border-bottom: 1px solid #edf2ee; }
+  .hs-mail-row { grid-template-columns: 1fr; }
 }
 `
 
-
-function TicketActionMenu({ ticket, onView, onApprove, onReject, onDelete }) {
-  const btnRef = useRef(null)
-  const menuRef = useRef(null)
-  const [isOpen, setIsOpen] = useState(false)
-  const [pos, setPos] = useState({ top: 0, left: 0 })
-
-  const open = () => {
-    const rect = btnRef.current.getBoundingClientRect()
-    const menuWidth = 148
-    const left = Math.min(
-      window.innerWidth - menuWidth - 12,
-      Math.max(12, rect.left + (rect.width / 2) - (menuWidth / 2))
-    )
-    setPos({ top: rect.bottom + 6, left })
-    setIsOpen((o) => !o)
-  }
-
-  useEffect(() => {
-    if (!isOpen) return
-    const close = (e) => {
-      if (!btnRef.current?.contains(e.target) && !menuRef.current?.contains(e.target)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [isOpen])
-
-  return (
-    <div className="books-action-cell">
-      <button
-        ref={btnRef}
-        type="button"
-        className={`books-more-btn ${isOpen ? 'active' : ''}`}
-        onClick={open}
-        aria-label="Ticket actions"
-      >
-        ⋮
-      </button>
-      {isOpen && createPortal(
-        <div
-          ref={menuRef}
-          className="books-action-menu"
-          style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 9999, width: 148 }}
-        >
-          {ticket.status === 'Open' ? (
-            <>
-              <button type="button" onClick={() => { setIsOpen(false); onApprove(ticket) }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-                Approve
-              </button>
-              <button type="button" className="books-action-delete" onClick={() => { setIsOpen(false); onReject(ticket) }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m18 6-12 12M6 6l12 12" />
-                </svg>
-                Reject
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => { setIsOpen(false); onView(ticket) }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                Open Conversation
-              </button>
-              {ticket.status !== 'Rejected' && (
-                <button type="button" className="books-action-delete" onClick={() => { setIsOpen(false); onDelete(ticket.id) }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="3 6 5 6 21 6" />
-                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                    <path d="M10 11v6M14 11v6" />
-                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                  </svg>
-                  Delete
-                </button>
-              )}
-            </>
-          )}
-        </div>,
-        document.body
-      )}
-    </div>
-  )
+const formatMailDate = (value) => {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-function TicketConversationModal({ ticket, onClose, onUpdateStatus, onTicketUpdated }) {
-  const [messages, setMessages] = useState([])
-  const [draft, setDraft] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [sending, setSending] = useState(false)
-  const [resolving, setResolving] = useState(false)
-  const [reloadKey, setReloadKey] = useState(0)
-  const [conversationError, setConversationError] = useState('')
-  const scrollRef = useRef(null)
-  const canReply = ticket.status === 'In Progress'
+const formatMailTime = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
 
-  useEffect(() => {
-    let active = true
-    const loadMessages = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('support_tickets')
-          .select('*')
-          .eq('id', ticket.id)
-          .single()
-        if (error) throw new Error(error.message || 'Unable to load conversation.')
-        if (!active) return
-        setMessages(Array.isArray(data?.messages) ? data.messages : [])
-        if (data) {
-          onTicketUpdated({
-            ...data,
-            ticketId: data.ticket_id || data.id,
-            createdAt: data.created_at,
-          })
-        }
-        setConversationError('')
-      } catch (requestError) {
-        if (active) {
-          setConversationError(requestError.message || 'Unable to load conversation.')
-        }
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    loadMessages()
+const getSupportApiBases = () => {
+  const bases = [API_BASE_URL]
+  if (
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    !String(API_BASE_URL).includes('localhost:5004')
+  ) {
+    bases.push('http://localhost:5004/api')
+  }
+  return bases
+}
 
-    const channel = supabase
-      .channel(`support-ticket-${ticket.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'support_tickets', filter: `id=eq.${ticket.id}` },
-        (payload) => {
-          if (!active || !payload.new) return
-          const updated = payload.new
-          setMessages(Array.isArray(updated.messages) ? updated.messages : [])
-          onTicketUpdated({
-            ...updated,
-            ticketId: updated.ticket_id || updated.id,
-            createdAt: updated.created_at,
-          })
-        }
-      )
-      .subscribe()
-
-    return () => {
-      active = false
-      supabase.removeChannel(channel)
-    }
-  }, [ticket.id, onTicketUpdated, reloadKey])
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [messages])
-
-  const sendMessage = async event => {
-    event.preventDefault()
-    const text = draft.trim()
-    if (!text || sending || !canReply) return
-    setSending(true)
-    setConversationError('')
+const fetchSupportApi = async (path, options = {}) => {
+  const bases = getSupportApiBases()
+  let lastPayload = {}
+  let lastResponse = null
+  for (let i = 0; i < bases.length; i += 1) {
+    const base = String(bases[i]).replace(/\/+$/, '')
     try {
-      const { data: currentRow, error: fetchErr } = await supabase
-        .from('support_tickets')
-        .select('messages')
-        .eq('id', ticket.id)
-        .single()
-      if (fetchErr) throw new Error(fetchErr.message || 'Unable to send reply.')
-      let adminName = 'Admin'
-      try {
-        const stored = JSON.parse(localStorage.getItem('adminUser') || '{}')
-        if (stored?.name) adminName = stored.name
-      } catch {}
-      const newMessage = {
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        sender: 'admin',
-        senderRole: 'admin',
-        senderName: adminName,
-        text,
-        createdAt: new Date().toISOString(),
+      const response = await fetch(`${base}${path}`, options)
+      const payload = await response.json().catch(() => ({}))
+      if (response.status === 404 && i < bases.length - 1) {
+        lastResponse = response
+        lastPayload = payload
+        continue
       }
-      const nextMessages = [...(Array.isArray(currentRow?.messages) ? currentRow.messages : []), newMessage]
-      const { error: updateErr } = await supabase
-        .from('support_tickets')
-        .update({ messages: nextMessages })
-        .eq('id', ticket.id)
-      if (updateErr) throw new Error(updateErr.message || 'Unable to send reply.')
-      setMessages(previous => [...previous, newMessage])
-      setDraft('')
-    } catch (requestError) {
-      setConversationError(requestError.message || 'Unable to send reply.')
-    } finally {
-      setSending(false)
+      return { response, payload }
+    } catch (err) {
+      if (i === bases.length - 1) throw err
     }
   }
+  return { response: lastResponse, payload: lastPayload }
+}
 
-  const resolveTicket = async () => {
-    if (resolving) return
-    if (!window.confirm(`Mark ticket ${ticket.ticketId} as resolved?`)) return
-    setResolving(true)
+function MailReplyModal({ mail, sentReplies, onClose, onReplySent }) {
+  const [mailTo, setMailTo] = useState(mail.email || '')
+  const [mailSubject, setMailSubject] = useState(
+    mail.subject
+      ? (mail.subject.toLowerCase().startsWith('re:') ? mail.subject : `Re: ${mail.subject}`)
+      : 'Re: BookBazar Support'
+  )
+  const [mailDraft, setMailDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose?.()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  const sendReply = async (event) => {
+    event.preventDefault()
+    const to = mailTo.trim()
+    const text = mailDraft.trim()
+    if (!to || !text || sending) return
+    setSending(true)
+    setError('')
+    setSuccess('')
     try {
-      await onUpdateStatus(ticket.id, 'Resolved')
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token || localStorage.getItem('token') || ''
+      const { response, payload } = await fetchSupportApi('/admin/support-mail/reply', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          to,
+          subject: mailSubject.trim() || `Re: ${mail.subject}`,
+          text,
+          customerName: mail.name,
+          originalMessage: mail.message,
+        }),
+      })
+      if (!response?.ok || !payload?.success) {
+        throw new Error(payload?.message || 'Unable to send email reply.')
+      }
+      onReplySent?.(mail.id, payload.data)
+      setMailDraft('')
+      setSuccess(payload.message || `Email reply sent to ${to}`)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to send email reply.')
     } finally {
-      setResolving(false)
+      setSending(false)
     }
   }
 
@@ -697,86 +639,114 @@ function TicketConversationModal({ ticket, onClose, onUpdateStatus, onTicketUpda
       <div className="hs-conversation-modal" onClick={(e) => e.stopPropagation()}>
         <div className="hs-conversation-header">
           <div>
-            <div className="hs-conversation-ticket">
-              <span className="help-ticket-id" style={{ fontSize: 16 }}>{ticket.ticketId}</span>
-              <span className={`help-status-pill ${getTicketStatusClass(ticket.status)}`}>{getTicketStatusLabel(ticket.status)}</span>
-            </div>
-            <h2 className="hs-conversation-title">{ticket.subject}</h2>
+            <h2 className="hs-conversation-title">{mail.subject}</h2>
+            <p className="hs-conversation-subtitle">Received {formatMailTime(mail.createdAt) || mail.date}</p>
           </div>
           <button type="button" className="hs-conversation-close" onClick={onClose} aria-label="Close">×</button>
         </div>
 
         <div className="hs-conversation-content">
           <aside className="hs-conversation-sidebar">
-            <span className="hs-conversation-section-label">Customer</span>
+            <span className="hs-conversation-section-label">Sender</span>
             <div className="hs-customer-card">
-              <span className="hs-customer-avatar">{getInitials(ticket.name)}</span>
+              <span className="hs-customer-avatar">{getInitials(mail.name)}</span>
               <div className="hs-customer-details">
-                <strong>{ticket.name}</strong>
-                <span title={ticket.email}>{ticket.email || 'No email available'}</span>
+                <strong>{mail.name}</strong>
+                <span title={mail.email}>{mail.email || 'No email available'}</span>
               </div>
             </div>
             <div className="hs-ticket-meta">
               <div className="hs-ticket-meta-item">
-                <strong>Ticket ID</strong>
-                <span>{ticket.ticketId}</span>
+                <strong>Date</strong>
+                <span>{mail.date}</span>
               </div>
-              <div className="hs-ticket-meta-item">
-                <strong>Created</strong>
-                <span>{ticket.date}</span>
-              </div>
-              <div className="hs-ticket-meta-item">
-                <strong>Priority</strong>
-                <span><span className={`help-priority-pill hs-conversation-priority ${(ticket.priority || 'Medium').toLowerCase()}`}>{ticket.priority || 'Medium'}</span></span>
-              </div>
-            </div>
-          </aside>
-          <main className="hs-conversation-main">
-            <div className="hs-original-message">
-              <span className="hs-conversation-section-label">Original customer message</span>
-              <p>{ticket.message || ticket.subject}</p>
-            </div>
-            <div ref={scrollRef} className="hs-conversation-messages" aria-live="polite">
-              {loading && messages.length === 0 && <p className="hs-conversation-placeholder">Loading conversation…</p>}
-              {!loading && !conversationError && messages.length === 0 && <p className="hs-conversation-placeholder">No messages in this conversation yet.</p>}
-              {messages.map(message => (
-                <div key={message.id} className={`hs-chat-message ${message.senderRole === 'admin' ? 'admin' : 'customer'}`}>
-                  <div className="hs-chat-bubble">
-                    <span className="hs-chat-sender">{message.senderRole === 'admin' ? 'BookBazar Support' : ticket.name}</span>
-                    <p>{message.text}</p>
-                    <time>{formatMessageTime(message.createdAt)}</time>
-                  </div>
+              {mail.phone && (
+                <div className="hs-ticket-meta-item">
+                  <strong>Phone</strong>
+                  <span>{mail.phone}</span>
                 </div>
-              ))}
-            </div>
-
-            {conversationError && (
-              <div className="hs-conversation-error" role="alert">
-                <span>{conversationError}</span>
-                <button type="button" onClick={() => {
-                  setConversationError('')
-                  setReloadKey(value => value + 1)
-                }}>Retry</button>
-              </div>
-            )}
-            {canReply ? (
-              <form className="hs-chat-composer" onSubmit={sendMessage}>
-                <textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={4000} rows={2} placeholder="Write a reply…" aria-label="Write a reply" />
-                <button type="submit" disabled={!draft.trim() || sending}>{sending ? 'Sending…' : 'Send reply'}</button>
-              </form>
-            ) : (
-              <div className="hs-conversation-closed">
-                {ticket.status === 'Resolved' ? 'This ticket is resolved. Conversation history is read-only.' : 'This ticket is not open for replies.'}
-              </div>
-            )}
-            <div className="hs-conversation-actions">
-              <button type="button" onClick={onClose}>Close</button>
-              {canReply && (
-                <button type="button" onClick={resolveTicket} disabled={resolving}>
-                  {resolving ? 'Resolving…' : 'Mark as Resolved'}
-                </button>
+              )}
+              {mail.category && (
+                <div className="hs-ticket-meta-item">
+                  <strong>Category</strong>
+                  <span>{mail.category}</span>
+                </div>
               )}
             </div>
+          </aside>
+
+          <main className="hs-conversation-main">
+            <div className="hs-original-message">
+              <span className="hs-conversation-section-label">Support Form / Email Message</span>
+              <p>{mail.message || mail.subject}</p>
+            </div>
+
+            {sentReplies.length > 0 && (
+              <div className="hs-sent-replies">
+                {sentReplies.map((reply) => (
+                  <div key={reply.id} className="hs-sent-reply-item">
+                    <strong>Replied to {reply.to} · {formatMailTime(reply.createdAt)}</strong>
+                    <div>{reply.text}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {error && (
+              <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 12 }} role="alert">
+                {error}
+              </div>
+            )}
+
+            {success && (
+              <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: 12 }} role="status">
+                ✓ {success}
+              </div>
+            )}
+
+            <form className="hs-mail-composer" onSubmit={sendReply}>
+              <span className="hs-conversation-section-label" style={{ marginBottom: 2 }}>Reply by Mail</span>
+              <div className="hs-mail-row">
+                <input
+                  type="email"
+                  className="hs-mail-input"
+                  value={mailTo}
+                  onChange={(e) => setMailTo(e.target.value)}
+                  placeholder="Recipient email"
+                  aria-label="Recipient email"
+                  required
+                />
+                <input
+                  type="text"
+                  className="hs-mail-input"
+                  value={mailSubject}
+                  onChange={(e) => setMailSubject(e.target.value)}
+                  placeholder="Subject"
+                  aria-label="Subject"
+                  required
+                />
+              </div>
+              <textarea
+                className="hs-mail-textarea"
+                rows={4}
+                maxLength={4000}
+                value={mailDraft}
+                onChange={(e) => setMailDraft(e.target.value)}
+                placeholder="Write your reply email…"
+                aria-label="Reply email message"
+                required
+              />
+              <div className="hs-mail-footer">
+                <button type="button" className="hs-mail-close-btn" onClick={onClose}>Close</button>
+                <button
+                  type="submit"
+                  className="hs-mail-send-btn"
+                  disabled={!mailTo.trim() || !mailDraft.trim() || sending}
+                >
+                  {sending ? 'Sending Mail…' : 'Send Mail Reply'}
+                </button>
+              </div>
+            </form>
           </main>
         </div>
       </div>
@@ -785,194 +755,69 @@ function TicketConversationModal({ ticket, onClose, onUpdateStatus, onTicketUpda
   )
 }
 
-const formatMessageTime = value => {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-}
-
-const getAuthHeaders = () => ({
-  Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
-})
-
-const formatTicketDate = value => {
-  if (!value) return 'Date unavailable'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? 'Date unavailable'
-    : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
-const normalizeTicketStatus = status => {
-  const normalized = String(status || '').trim().toLowerCase().replace(/_/g, ' ')
-  if (normalized === 'open' || normalized === 'request') return 'Open'
-  if (normalized === 'in progress') return 'In Progress'
-  if (normalized === 'resolved') return 'Resolved'
-  if (normalized === 'rejected') return 'Rejected'
-  return status || 'Open'
-}
-
-const getTicketStatusLabel = status => status === 'Open' ? 'Request' : status
-const getTicketStatusClass = status => (
-  status === 'Open' ? 'request' : status.toLowerCase().replace(/\s+/g, '-')
-)
-
 export default function HelpSupportPage() {
-  const [tickets, setTickets] = useState([])
+  const [mails, setMails] = useState([])
+  const [repliesByMailId, setRepliesByMailId] = useState({})
+  const [selectedMail, setSelectedMail] = useState(null)
   const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All')
-  const [selectedTicket, setSelectedTicket] = useState(null)
   const [pageSize, setPageSize] = useState(10)
   const [currentPage, setCurrentPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [updatingTicketId, setUpdatingTicketId] = useState('')
-  const updatingTicketIds = useRef(new Set())
 
-  const fetchTickets = async () => {
+  const fetchMailInbox = useCallback(async (silent = false) => {
     try {
       setLoading(true)
-      setError('')
-      const [{ data, error: fetchErr }, { data: usersData }] = await Promise.all([
-        supabase.from('support_tickets').select('*').order('created_at', { ascending: false }),
-        supabase.from('users').select('id, customer_id, name, email'),
-      ])
-      if (fetchErr) {
-        throw new Error(fetchErr.message || 'Unable to load support tickets.')
+      if (!silent) {
+        setError('')
+        setNotice('')
       }
-      const userMap = new Map()
-      for (const u of usersData || []) {
-        userMap.set(String(u.id), u)
-        if (u.customer_id) userMap.set(String(u.customer_id), u)
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token || localStorage.getItem('token') || ''
+      const { response, payload } = await fetchSupportApi('/admin/support-mail', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!response?.ok || !payload?.success) {
+        throw new Error(payload?.message || 'Unable to fetch support emails.')
       }
-      setTickets((data || []).map(ticket => {
-        const u = userMap.get(String(ticket.user_id)) || {}
-        return {
-          ...ticket,
-          id: String(ticket.id),
-          ticketId: ticket.ticket_id || String(ticket.id),
-          name: u.name || 'Customer',
-          email: u.email || '—',
-          status: normalizeTicketStatus(ticket.status),
-          date: formatTicketDate(ticket.created_at),
-          priority: ticket.priority || 'Medium',
-        }
+      const result = payload.data || {}
+      if (!result.configured) {
+        setMails([])
+        setNotice('IMAP mailbox is not configured yet. Add IMAP_HOST, IMAP_USER, and IMAP_PASS in Api/.env to fetch support form emails.')
+        return
+      }
+      const normalized = (result.mails || []).map((item) => ({
+        ...item,
+        date: formatMailDate(item.createdAt),
       }))
+      setMails(normalized)
+      if (!silent) {
+        setNotice(`Fetched ${normalized.length} email(s) from support inbox.`)
+      }
     } catch (requestError) {
-      setError(requestError.message || 'Unable to load support tickets.')
+      setError(requestError.message || 'Unable to fetch support emails.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    const timer = window.setTimeout(fetchTickets, 0)
-    return () => window.clearTimeout(timer)
-  }, [])
+    fetchMailInbox(true)
+  }, [fetchMailInbox])
 
-  const counts = {
-    total: tickets.length,
-    open: tickets.filter((t) => t.status === 'Open').length,
-    progress: tickets.filter((t) => t.status === 'In Progress').length,
-    resolved: tickets.filter((t) => t.status === 'Resolved').length,
-    rejected: tickets.filter((t) => t.status === 'Rejected').length,
+  const handleReplySent = (mailId, replyData) => {
+    if (!replyData) return
+    setRepliesByMailId((prev) => ({
+      ...prev,
+      [mailId]: [...(prev[mailId] || []), replyData],
+    }))
   }
 
-  const changeTab = (nextTab) => {
-    setStatusFilter(nextTab)
-    setCurrentPage(1)
-  }
-
-  const changeQuery = (e) => {
-    setQuery(e.target.value)
-    setCurrentPage(1)
-  }
-
-  const updateStatus = async (id, newStatus, note) => {
-    if (updatingTicketIds.current.has(id)) return false
-    updatingTicketIds.current.add(id)
-    try {
-      setUpdatingTicketId(id)
-      setError('')
-      setNotice('')
-      const dbStatus = newStatus === 'Open' ? 'open' : newStatus === 'Rejected' ? 'rejected' : newStatus
-      const { data, error: updateErr } = await supabase
-        .from('support_tickets')
-        .update({ status: dbStatus, ...(note !== undefined ? { note } : {}) })
-        .eq('id', id)
-        .select()
-        .single()
-      if (updateErr || !data) throw new Error(updateErr?.message || 'Unable to update ticket.')
-      const updatedTicket = {
-        ...data,
-        id: String(data.id),
-        ticketId: data.ticket_id || String(data.id),
-        status: normalizeTicketStatus(data.status),
-      }
-      setTickets(previous => previous.map(ticket => ticket.id === id ? { ...ticket, ...updatedTicket } : ticket))
-      setSelectedTicket(current => current?.id === id ? { ...current, ...updatedTicket } : current)
-      setNotice(`${updatedTicket.ticketId || 'Ticket'} ${newStatus === 'In Progress' ? 'approved and moved to In Progress' : newStatus === 'Rejected' ? 'rejected' : 'marked as resolved'}.`)
-      return true
-    } catch (requestError) {
-      setError(requestError.message || 'Unable to update ticket.')
-      return false
-    } finally {
-      updatingTicketIds.current.delete(id)
-      setUpdatingTicketId('')
-    }
-  }
-
-  const approveTicket = ticket => {
-    if (!window.confirm(`Approve support request ${ticket.ticketId}?`)) return
-    updateStatus(ticket.id, 'In Progress')
-  }
-
-  const rejectTicket = ticket => {
-    if (!window.confirm(`Reject ${ticket.ticketId}? The ticket will be preserved in Rejected history.`)) return
-    updateStatus(ticket.id, 'Rejected')
-  }
-
-  const updateConversationTicket = useCallback(updatedTicket => {
-    const normalized = {
-      ...updatedTicket,
-      id: String(updatedTicket.id || updatedTicket._id),
-      status: normalizeTicketStatus(updatedTicket.status),
-      date: formatTicketDate(updatedTicket.createdAt || updatedTicket.date),
-      priority: updatedTicket.priority || 'Medium',
-    }
-    setTickets(previous => previous.map(ticket => ticket.id === normalized.id ? { ...ticket, ...normalized } : ticket))
-    setSelectedTicket(current => current?.id === normalized.id ? { ...current, ...normalized } : current)
-  }, [])
-
-  const removeTicket = async id => {
-    if (!window.confirm('Delete this support ticket? This cannot be undone.')) return
-    try {
-      setError('')
-      const { error: delErr } = await supabase
-        .from('support_tickets')
-        .delete()
-        .eq('id', id)
-      if (delErr) throw new Error(delErr.message || 'Unable to delete ticket.')
-      setTickets(previous => previous.filter(ticket => ticket.id !== id))
-      setSelectedTicket(current => current?.id === id ? null : current)
-    } catch (requestError) {
-      setError(requestError.message || 'Unable to delete ticket.')
-    }
-  }
-
-  const filtered = tickets.filter((t) => {
-    const matchesStatus = statusFilter === 'All' || t.status === statusFilter
+  const filtered = mails.filter((item) => {
     const q = query.trim().toLowerCase()
-    const matchesSearch =
-      !q ||
-      [t.ticketId, t.name, t.email, t.subject, t.priority, t.status]
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
-    return matchesStatus && matchesSearch
+    if (!q) return true
+    return [item.name, item.email, item.subject, item.message].join(' ').toLowerCase().includes(q)
   })
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -982,116 +827,61 @@ export default function HelpSupportPage() {
   return (
     <section className="books-page help-support-page">
       <style dangerouslySetInnerHTML={{ __html: BOOKS_PAGE_CSS + '\n' + HELP_SUPPORT_CSS }} />
-      {selectedTicket && (
-        <TicketConversationModal
-          ticket={selectedTicket}
-          onClose={() => setSelectedTicket(null)}
-          onUpdateStatus={updateStatus}
-          onTicketUpdated={updateConversationTicket}
+
+      {selectedMail && (
+        <MailReplyModal
+          mail={selectedMail}
+          sentReplies={repliesByMailId[selectedMail.id] || []}
+          onClose={() => setSelectedMail(null)}
+          onReplySent={handleReplySent}
         />
       )}
 
       <div className="books-header">
         <div className="books-title">
           <h1>Help & Support</h1>
-          <p>Review customer inquiries, resolve support tickets, and monitor satisfaction.</p>
+          <p>Read incoming help &amp; support form emails and reply directly by mail.</p>
         </div>
 
         <div className="books-stat-cards">
-          <div
-            className="books-stat-card total"
-            onClick={() => changeTab('All')}
-            title="Total Tickets"
-          >
+          <div className="books-stat-card total" title="Total Mails">
             <div className="books-stat-icon total">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 9a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v2a2 2 0 0 0 0 4v2a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-2a2 2 0 0 0 0-4V9z" />
-                <line x1="9" y1="12" x2="15" y2="12" />
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                <polyline points="22,6 12,13 2,6" />
               </svg>
             </div>
             <div className="books-stat-info">
-              <span className="books-stat-label">Total Tickets</span>
-              <strong className="books-stat-val">{counts.total}</strong>
-            </div>
-          </div>
-
-          <div
-            className="books-stat-card open"
-            onClick={() => changeTab('Open')}
-            title="Request Tickets"
-          >
-            <div className="books-stat-icon open">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-            </div>
-            <div className="books-stat-info">
-              <span className="books-stat-label">Request</span>
-              <strong className="books-stat-val">{counts.open}</strong>
-            </div>
-          </div>
-
-          <div
-            className="books-stat-card progress"
-            onClick={() => changeTab('In Progress')}
-            title="In Progress"
-          >
-            <div className="books-stat-icon progress">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-            </div>
-            <div className="books-stat-info">
-              <span className="books-stat-label">In Progress</span>
-              <strong className="books-stat-val">{counts.progress}</strong>
-            </div>
-          </div>
-
-          <div
-            className="books-stat-card resolved"
-            onClick={() => changeTab('Resolved')}
-            title="Resolved Tickets"
-          >
-            <div className="books-stat-icon resolved">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                <polyline points="22 4 12 14.01 9 11.01" />
-              </svg>
-            </div>
-            <div className="books-stat-info">
-              <span className="books-stat-label">Resolved</span>
-              <strong className="books-stat-val">{counts.resolved}</strong>
+              <span className="books-stat-label">Total Mails</span>
+              <strong className="books-stat-val">{mails.length}</strong>
             </div>
           </div>
         </div>
       </div>
 
       <div className="books-tabs-row">
-        <div className="books-tabs">
-          <button type="button" className={statusFilter === 'All' ? 'active' : ''} onClick={() => changeTab('All')}>
-            All <span className={`books-tab-count ${statusFilter === 'All' ? 'active-count' : ''}`}>{counts.total}</span>
+        <div className="hs-toolbar-right">
+          <button
+            type="button"
+            className="hs-sync-mail-btn"
+            onClick={() => fetchMailInbox(false)}
+            disabled={loading}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+              <polyline points="22,6 12,13 2,6" />
+            </svg>
+            {loading ? 'Fetching Mail…' : 'Fetch Mail'}
           </button>
-          <button type="button" className={statusFilter === 'Open' ? 'active' : ''} onClick={() => changeTab('Open')}>
-            Request <span className={`books-tab-count ${statusFilter === 'Open' ? 'active-count' : ''}`}>{counts.open}</span>
-          </button>
-          <button type="button" className={statusFilter === 'In Progress' ? 'active' : ''} onClick={() => changeTab('In Progress')}>
-            In Progress <span className={`books-tab-count ${statusFilter === 'In Progress' ? 'active-count' : ''}`}>{counts.progress}</span>
-          </button>
-          <button type="button" className={statusFilter === 'Resolved' ? 'active' : ''} onClick={() => changeTab('Resolved')}>
-            Resolved <span className={`books-tab-count ${statusFilter === 'Resolved' ? 'active-count' : ''}`}>{counts.resolved}</span>
-          </button>
-          <button type="button" className={statusFilter === 'Rejected' ? 'active' : ''} onClick={() => changeTab('Rejected')}>
-            Rejected <span className={`books-tab-count ${statusFilter === 'Rejected' ? 'active-count' : ''}`}>{counts.rejected}</span>
-          </button>
+          <label className="books-search">
+            <Icon name="search" />
+            <input
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setCurrentPage(1) }}
+              placeholder="Search sender, email, subject, message…"
+            />
+          </label>
         </div>
-
-        <label className="books-search">
-          <Icon name="search" />
-          <input value={query} onChange={changeQuery} placeholder="Search tickets, customers, subjects…" />
-        </label>
       </div>
 
       {error && (
@@ -1110,83 +900,74 @@ export default function HelpSupportPage() {
           {notice}
         </div>
       )}
+
       <div className="books-table-wrap">
         <div className="books-table-scroll">
           <table className="books-table help-books-table">
             <colgroup>
-              <col className="hs-col-id" />
+              <col className="hs-col-sno" />
               <col className="hs-col-customer" />
               <col className="hs-col-email" />
               <col className="hs-col-subject" />
-              <col className="hs-col-priority" />
+              <col className="hs-col-message" />
               <col className="hs-col-date" />
-              <col className="hs-col-status" />
               <col className="hs-col-actions" />
             </colgroup>
             <thead>
               <tr>
-                <th className="hs-col-id">TICKET ID</th>
-                <th className="hs-col-customer">CUSTOMER</th>
+                <th className="hs-col-sno">S NO</th>
+                <th className="hs-col-customer">SENDER</th>
                 <th className="hs-col-email">EMAIL</th>
                 <th className="hs-col-subject">SUBJECT</th>
-                <th className="hs-col-priority">PRIORITY</th>
+                <th className="hs-col-message">MESSAGE</th>
                 <th className="hs-col-date">DATE</th>
-                <th className="hs-col-status">STATUS</th>
-                <th className="hs-col-actions">ACTIONS</th>
+                <th className="hs-col-actions">ACTION</th>
               </tr>
             </thead>
             <tbody>
               {paginated.length === 0 && (
-                <tr><td colSpan={8} className="books-empty">{loading ? 'Loading support tickets…' : 'No support tickets found.'}</td></tr>
-              )}
-              {paginated.map((ticket) => (
-                <tr key={ticket.id}>
-                  <td className="hs-col-id">
-                    {ticket.status === 'In Progress' ? (
-                      <button type="button" className="help-ticket-link" onClick={() => setSelectedTicket(ticket)} aria-label={`Open conversation for ${ticket.ticketId}`}>
-                        {ticket.ticketId}
-                      </button>
-                    ) : (
-                      <span className="help-ticket-id">{ticket.ticketId}</span>
-                    )}
+                <tr>
+                  <td colSpan={7} className="books-empty">
+                    {loading ? 'Fetching support emails…' : 'No support emails found.'}
                   </td>
+                </tr>
+              )}
+              {paginated.map((mail, index) => (
+                <tr key={mail.id}>
+                  <td className="hs-col-sno">{(safeCurrentPage - 1) * pageSize + index + 1}</td>
                   <td className="hs-col-customer">
                     <div className="cust-identity">
-                      <span className="cust-avatar">
-                        {getInitials(ticket.name)}
-                      </span>
-                      <strong>{ticket.name}</strong>
+                      <span className="cust-avatar">{getInitials(mail.name)}</span>
+                      <strong>{mail.name}</strong>
                     </div>
                   </td>
                   <td className="hs-col-email">
-                    <span className="help-email-text" title={ticket.email}>{ticket.email || '—'}</span>
+                    <span className="help-email-text" title={mail.email}>{mail.email || '—'}</span>
                   </td>
                   <td className="hs-col-subject">
-                    <span className="help-subject-text" title={ticket.subject}>
-                      {ticket.subject}
-                    </span>
+                    <button
+                      type="button"
+                      className="help-subject-btn"
+                      title={mail.subject}
+                      onClick={() => setSelectedMail(mail)}
+                    >
+                      {mail.subject}
+                    </button>
                   </td>
-                  <td className="hs-col-priority">
-                    <span className={`help-priority-pill ${ticket.priority.toLowerCase()}`}>
-                      {ticket.priority}
-                    </span>
+                  <td className="hs-col-message">
+                    <span className="help-message-preview" title={mail.message}>{mail.message || '—'}</span>
                   </td>
                   <td className="hs-col-date" style={{ color: '#64748b', fontSize: 12 }}>
-                    {ticket.date}
-                  </td>
-                  <td className="hs-col-status">
-                    <span className={`help-status-pill ${getTicketStatusClass(ticket.status)}`}>
-                      {updatingTicketId === ticket.id ? 'Updating…' : getTicketStatusLabel(ticket.status)}
-                    </span>
+                    {mail.date}
                   </td>
                   <td className="hs-col-actions">
-                    <TicketActionMenu
-                      ticket={ticket}
-                      onView={setSelectedTicket}
-                      onApprove={approveTicket}
-                      onReject={rejectTicket}
-                      onDelete={removeTicket}
-                    />
+                    <button
+                      type="button"
+                      className="hs-reply-row-btn"
+                      onClick={() => setSelectedMail(mail)}
+                    >
+                      Reply Mail
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -1201,7 +982,7 @@ export default function HelpSupportPage() {
         </span>
         <div className="books-pagination">
           <span className="books-page-size-label">Show</span>
-          <select className="books-page-size" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}>
+          <select className="books-page-size" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1) }}>
             {[5, 10, 20].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           <span className="books-page-size-label">entries</span>

@@ -86,6 +86,7 @@ export default function HelpSupportModal({
       }}
     >
       <div
+        className="bb-support-modal"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
@@ -109,6 +110,7 @@ export default function HelpSupportModal({
           </div>
           <button
             type="button"
+            className="bb-support-close"
             onClick={onClose}
             aria-label="Close Help and Support form"
             style={{
@@ -204,6 +206,7 @@ export default function HelpSupportModal({
           <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
             <button
               type="button"
+              className="bb-support-cancel"
               onClick={onClose}
               style={{
                 flex: 1,

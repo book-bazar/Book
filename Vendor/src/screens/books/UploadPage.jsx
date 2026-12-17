@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import LegalPoliciesModal from '../../components/common/LegalPoliciesModal'
 import { supabase } from '../../config/supabase'
 import { mapAuthorRow } from '../../services/vendorService'
 
@@ -47,6 +48,40 @@ const createUploadForm = (vendorName = '') => ({
   existingPreview: '',
   existingCopyrights: ''
 })
+
+const mapBookToUploadForm = (book, vendorName = '') => {
+  if (!book) return createUploadForm(vendorName)
+  const coverUrl = book.image || book.files?.cover?.url || ''
+  const bookFileName = book.files?.book?.originalName || book.files?.book?.path || ''
+  const previewName = book.files?.preview?.originalName || book.files?.preview?.path || ''
+  const copyrightsName = book.files?.copyrights?.originalName || book.files?.copyrights?.path || ''
+
+  return {
+    title: book.title || '',
+    isbn: book.isbn || '',
+    vendor: book.vendor || book.publisher_name || vendorName || '',
+    author: book.author || '',
+    category: book.category || '',
+    format: book.format || '',
+    language: book.language || '',
+    price: book.price !== undefined && book.price !== null ? String(book.price) : '',
+    discount: book.discount !== undefined && book.discount !== null ? String(book.discount) : '',
+    appPrice: book.app_price !== undefined && book.app_price !== null ? String(book.app_price) : '',
+    bookStock: book.book_stock !== undefined && book.book_stock !== null && book.book_stock !== ''
+      ? String(book.book_stock)
+      : (book.stock !== undefined && book.stock !== null ? String(book.stock) : ''),
+    edition: book.edition || '',
+    keywords: book.keywords || '',
+    description: book.description || book.detailed_description || book.short_description || '',
+    scheduledDate: book.scheduled_date || '',
+    scheduledTime: book.scheduled_time || '',
+    files: {},
+    existingCover: coverUrl,
+    existingBookFile: bookFileName,
+    existingPreview: previewName,
+    existingCopyrights: copyrightsName,
+  }
+}
 
 const getUploadFileName = (file) => file?.name || file?.originalName || file?.filename || ''
 
@@ -104,7 +139,7 @@ function SearchableSelect({ label, value, onChange, options, placeholder, requir
 
   return (
     <div className="upload-fs-notched-field upload-fs-searchable-field" ref={containerRef}>
-      <span className="upload-fs-notch-label">- {label} {required ? '*' : ''} -</span>
+      <span className="upload-fs-notch-label">{label} {required ? '*' : ''}</span>
       <div
         className={`upload-fs-searchable-trigger ${disabled ? 'disabled' : ''} ${isOpen ? 'open' : ''}`}
         onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -221,7 +256,7 @@ function CustomSelect({
 
   return (
     <div className="upload-fs-notched-field upload-fs-custom-select-field" ref={containerRef}>
-      <span className="upload-fs-notch-label">- {label} {required ? '*' : ''} -</span>
+      <span className="upload-fs-notch-label">{label} {required ? '*' : ''}</span>
       <div
         className={`upload-fs-select-trigger ${disabled ? 'disabled' : ''} ${isOpen ? 'open' : ''}`}
         onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -1042,18 +1077,37 @@ const UPLOAD_PAGE_CSS = `
 }
 `
 
-export default function UploadPage({ vendor, onNavigateBack }) {
+export default function UploadPage({ vendor, context, onNavigateBack }) {
   const vendorDisplayName = vendor?.storeName || vendor?.ownerName || vendor?.name || ''
-  const [form, setForm] = useState(() => createUploadForm(vendorDisplayName))
+  const [mode, setMode] = useState(context?.mode || 'create')
+  const [currentBook, setCurrentBook] = useState(context?.book || null)
+  const [form, setForm] = useState(() => mapBookToUploadForm(context?.book, vendorDisplayName))
   const [authorsList, setAuthorsList] = useState([])
   const [authorsError, setAuthorsError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  const [legalPolicy, setLegalPolicy] = useState(null)
 
   const coverInputRef = useRef(null)
   const copyrightsInputRef = useRef(null)
   const previewInputRef = useRef(null)
   const bookFileInputRef = useRef(null)
+
+  useEffect(() => {
+    if (context?.book) {
+      setCurrentBook(context.book)
+      setMode(context.mode || 'view')
+      setForm(mapBookToUploadForm(context.book, vendorDisplayName))
+      setFeedback(null)
+    } else {
+      setCurrentBook(null)
+      setMode('create')
+      setForm(createUploadForm(vendorDisplayName))
+    }
+  }, [context?.book?.id, context?.mode, vendorDisplayName])
+
+  const isView = mode === 'view'
+  const isEdit = mode === 'edit'
 
   // Fetch authors from Supabase
   useEffect(() => {
@@ -1134,6 +1188,10 @@ export default function UploadPage({ vendor, onNavigateBack }) {
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault()
+    if (isView) {
+      setMode('edit')
+      return
+    }
     setFeedback(null)
 
     if (!String(form.title || '').trim()) {
@@ -1156,34 +1214,22 @@ export default function UploadPage({ vendor, onNavigateBack }) {
     setIsSubmitting(true)
 
     try {
-      const uploadedFiles = {}
-      let coverUrl = form.existingCover || ''
+      const existingFiles = (currentBook?.files && typeof currentBook.files === 'object') ? { ...currentBook.files } : {}
+      let coverUrl = form.existingCover || currentBook?.image || ''
 
       if (form.files?.cover) {
         const coverMeta = await uploadFileToBucket('book-covers', 'covers', form.files.cover, true)
-        uploadedFiles.cover = coverMeta
+        existingFiles.cover = coverMeta
         coverUrl = coverMeta.url
       }
       if (form.files?.book) {
-        uploadedFiles.book = await uploadFileToBucket('book-pdfs', 'books', form.files.book, false)
+        existingFiles.book = await uploadFileToBucket('book-pdfs', 'books', form.files.book, false)
       }
       if (form.files?.preview) {
-        uploadedFiles.preview = await uploadFileToBucket('book-pdfs', 'previews', form.files.preview, false)
+        existingFiles.preview = await uploadFileToBucket('book-pdfs', 'previews', form.files.preview, false)
       }
       if (form.files?.copyrights) {
-        uploadedFiles.copyrights = await uploadFileToBucket('book-pdfs', 'copyrights', form.files.copyrights, false)
-      }
-
-      let bookId = `BK${String(Date.now()).slice(-6)}`
-      try {
-        const { data: generatedId, error: rpcError } = await supabase.rpc('next_formatted_id', {
-          p_counter_name: 'book',
-          p_prefix: 'BK',
-          p_pad_length: 2,
-        })
-        if (!rpcError && generatedId) bookId = generatedId
-      } catch {
-        // Use fallback ID
+        existingFiles.copyrights = await uploadFileToBucket('book-pdfs', 'copyrights', form.files.copyrights, false)
       }
 
       const matchedAuthor = authorsList.find(
@@ -1200,11 +1246,10 @@ export default function UploadPage({ vendor, onNavigateBack }) {
       const appPriceNum = form.appPrice !== '' ? Number(form.appPrice) : priceNum
       const stockNum = Number(form.bookStock || 0)
 
-      const { error: insertError } = await supabase.from('books').insert({
-        book_id: bookId,
+      const dbPayload = {
         title: String(form.title || '').trim(),
         author: String(form.author || '').trim(),
-        author_id: matchedAuthor?.authorId || '',
+        author_id: matchedAuthor?.authorId || currentBook?.author_id || '',
         category: String(form.category || '').trim(),
         isbn: String(form.isbn || '').trim(),
         language: String(form.language || '').trim(),
@@ -1226,23 +1271,63 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         scheduled_at: scheduledAt,
         is_scheduled: Boolean(form.scheduledDate),
         image: coverUrl,
-        status: 'pending',
-        live: false,
-        approved: false,
-        files: uploadedFiles,
-      })
-
-      if (insertError) {
-        throw new Error(insertError.message || 'Failed to upload book. Please try again.')
+        files: existingFiles,
       }
 
-      setFeedback({
-        type: 'success',
-        message: form.scheduledDate
-          ? `Book "${form.title}" uploaded and scheduled for release on ${form.scheduledDate}!`
-          : `Book "${form.title}" submitted successfully to the BookBazar catalog!`
-      })
-      setForm(createUploadForm(vendorDisplayName))
+      if (isEdit && currentBook?.id) {
+        const { data: updatedBook, error: updateError } = await supabase
+          .from('books')
+          .update(dbPayload)
+          .eq('id', currentBook.id)
+          .select()
+          .single()
+
+        if (updateError) {
+          throw new Error(updateError.message || 'Failed to update book. Please try again.')
+        }
+
+        setFeedback({
+          type: 'success',
+          message: `Book "${form.title}" updated successfully!`
+        })
+        if (updatedBook) {
+          setCurrentBook(updatedBook)
+          setForm(mapBookToUploadForm(updatedBook, vendorDisplayName))
+        }
+        setMode('view')
+      } else {
+        let bookId = `BK${String(Date.now()).slice(-6)}`
+        try {
+          const { data: generatedId, error: rpcError } = await supabase.rpc('next_formatted_id', {
+            p_counter_name: 'book',
+            p_prefix: 'BK',
+            p_pad_length: 2,
+          })
+          if (!rpcError && generatedId) bookId = generatedId
+        } catch {
+          // Use fallback ID
+        }
+
+        const { error: insertError } = await supabase.from('books').insert({
+          ...dbPayload,
+          book_id: bookId,
+          status: 'pending',
+          live: false,
+          approved: false,
+        })
+
+        if (insertError) {
+          throw new Error(insertError.message || 'Failed to upload book. Please try again.')
+        }
+
+        setFeedback({
+          type: 'success',
+          message: form.scheduledDate
+            ? `Book "${form.title}" uploaded and scheduled for release on ${form.scheduledDate}!`
+            : `Book "${form.title}" submitted successfully to the BookBazar catalog!`
+        })
+        setForm(createUploadForm(vendorDisplayName))
+      }
     } catch (err) {
       setFeedback({ type: 'error', message: err.message || 'Failed to upload book. Please try again.' })
     } finally {
@@ -1274,15 +1359,21 @@ export default function UploadPage({ vendor, onNavigateBack }) {
             </button>
           )}
           <div className="upload-fs-title-wrap">
-            <h1 className="upload-fs-title">Upload New Book</h1>
-            <span className="upload-fs-subtitle">Publish a new inventory title or digital book to the BookBazar marketplace</span>
+            <h1 className="upload-fs-title">{isView ? 'View Book' : isEdit ? 'Edit Book' : 'Upload New Book'}</h1>
+            <span className="upload-fs-subtitle">
+              {isView
+                ? 'Inspect full book metadata and uploaded assets'
+                : isEdit
+                  ? 'Update book pricing, metadata, or publication schedule'
+                  : 'Publish a new inventory title or digital book to the BookBazar marketplace'}
+            </span>
           </div>
         </div>
 
         <div className="upload-fs-header-actions">
           {onNavigateBack && (
             <button type="button" className="upload-fs-cancel-btn" onClick={onNavigateBack}>
-              Cancel
+              {isView ? 'Back' : 'Cancel'}
             </button>
           )}
           <button
@@ -1291,7 +1382,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
             onClick={handleSubmit}
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Uploading...' : isScheduledMode ? '📅 Schedule Book' : 'Publish Book Now'}
+            {isView ? 'Edit Book' : isSubmitting ? 'Saving...' : isEdit ? 'Save Changes' : isScheduledMode ? '📅 Schedule Book' : 'Publish Book Now'}
           </button>
         </div>
       </header>
@@ -1311,35 +1402,39 @@ export default function UploadPage({ vendor, onNavigateBack }) {
           <div className="upload-fs-form-grid">
             <div className="upload-fs-row-four">
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Book Title * -</span>
+                <span className="upload-fs-notch-label">Book Title *</span>
                 <input
                   type="text"
                   className="upload-fs-input"
                   placeholder="Enter Book Title"
                   value={form.title}
                   onChange={update('title')}
-                  autoFocus
+                  disabled={isView}
+                  autoFocus={!isView}
                 />
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- ISBN Number -</span>
+                <span className="upload-fs-notch-label">ISBN Number</span>
                 <input
                   type="text"
                   className="upload-fs-input"
                   placeholder="e.g. 978-3-16-148410-0"
                   value={form.isbn}
                   onChange={update('isbn')}
+                  disabled={isView}
                 />
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Vendor * -</span>
+                <span className="upload-fs-notch-label">Vendor *</span>
                 <input
                   type="text"
                   className="upload-fs-input"
                   value={form.vendor}
                   readOnly
+                  disabled
+                  tabIndex={-1}
                   placeholder="Vendor Name"
                 />
               </div>
@@ -1351,6 +1446,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                 onChange={(val) => setForm(prev => ({ ...prev, author: val }))}
                 options={authorsList}
                 placeholder="Select or enter Author"
+                disabled={isView}
               />
               {authorsError && <p className="upload-fs-error" role="alert">{authorsError}</p>}
             </div>
@@ -1362,6 +1458,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                 value={form.category}
                 onChange={update('category')}
                 options={genreOptions}
+                disabled={isView}
               />
 
               <CustomSelect
@@ -1370,6 +1467,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                 value={form.format}
                 onChange={update('format')}
                 options={formatOptions}
+                disabled={isView}
               />
 
               <CustomSelect
@@ -1378,16 +1476,18 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                 value={form.language}
                 onChange={update('language')}
                 options={languageOptions}
+                disabled={isView}
               />
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Edition -</span>
+                <span className="upload-fs-notch-label">Edition</span>
                 <input
                   type="text"
                   className="upload-fs-input"
                   placeholder="e.g. 1st Edition, Revised"
                   value={form.edition}
                   onChange={update('edition')}
+                  disabled={isView}
                 />
               </div>
             </div>
@@ -1401,7 +1501,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
           <div className="upload-fs-form-grid">
             <div className="upload-fs-row-four">
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Price (₹) * -</span>
+                <span className="upload-fs-notch-label">Price (₹) *</span>
                 <input
                   type="number"
                   min="0"
@@ -1410,11 +1510,12 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                   placeholder="e.g. 499"
                   value={form.price}
                   onChange={handlePriceChange}
+                  disabled={isView}
                 />
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Discount (%) -</span>
+                <span className="upload-fs-notch-label">Discount (%)</span>
                 <input
                   type="number"
                   min="0"
@@ -1424,11 +1525,12 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                   placeholder="e.g. 10"
                   value={form.discount}
                   onChange={handleDiscountChange}
+                  disabled={isView}
                 />
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Final App Price (₹) -</span>
+                <span className="upload-fs-notch-label">Final App Price (₹)</span>
                 <input
                   type="number"
                   min="0"
@@ -1437,11 +1539,12 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                   placeholder="Auto calculated"
                   value={form.appPrice}
                   onChange={handleAppPriceChange}
+                  disabled={isView}
                 />
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Available Stock -</span>
+                <span className="upload-fs-notch-label">Available Stock</span>
                 <input
                   type="number"
                   min="0"
@@ -1449,6 +1552,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
                   placeholder="100"
                   value={form.bookStock}
                   onChange={update('bookStock')}
+                  disabled={isView}
                 />
               </div>
             </div>
@@ -1463,7 +1567,8 @@ export default function UploadPage({ vendor, onNavigateBack }) {
             {/* 1. Cover Image */}
             <div
               className="upload-fs-file-dropzone"
-              onClick={() => coverInputRef.current?.click()}
+              style={isView ? { cursor: 'default', opacity: 0.9 } : undefined}
+              onClick={() => !isView && coverInputRef.current?.click()}
             >
               <input
                 ref={coverInputRef}
@@ -1501,7 +1606,8 @@ export default function UploadPage({ vendor, onNavigateBack }) {
             {/* 2. Full Book File */}
             <div
               className="upload-fs-file-dropzone"
-              onClick={() => bookFileInputRef.current?.click()}
+              style={isView ? { cursor: 'default', opacity: 0.9 } : undefined}
+              onClick={() => !isView && bookFileInputRef.current?.click()}
             >
               <input
                 ref={bookFileInputRef}
@@ -1529,7 +1635,8 @@ export default function UploadPage({ vendor, onNavigateBack }) {
             {/* 3. Preview File */}
             <div
               className="upload-fs-file-dropzone"
-              onClick={() => previewInputRef.current?.click()}
+              style={isView ? { cursor: 'default', opacity: 0.9 } : undefined}
+              onClick={() => !isView && previewInputRef.current?.click()}
             >
               <input
                 ref={previewInputRef}
@@ -1556,7 +1663,8 @@ export default function UploadPage({ vendor, onNavigateBack }) {
             {/* 4. Copyrights */}
             <div
               className="upload-fs-file-dropzone"
-              onClick={() => copyrightsInputRef.current?.click()}
+              style={isView ? { cursor: 'default', opacity: 0.9 } : undefined}
+              onClick={() => !isView && copyrightsInputRef.current?.click()}
             >
               <input
                 ref={copyrightsInputRef}
@@ -1588,24 +1696,26 @@ export default function UploadPage({ vendor, onNavigateBack }) {
 
           <div className="upload-fs-form-grid">
             <div className="upload-fs-notched-field">
-              <span className="upload-fs-notch-label">- Search Keywords -</span>
+              <span className="upload-fs-notch-label">Search Keywords</span>
               <input
                 type="text"
                 className="upload-fs-input"
                 placeholder="e.g. poetry, bestseller, thriller, literature (comma separated)"
                 value={form.keywords}
                 onChange={update('keywords')}
+                disabled={isView}
               />
             </div>
 
             <div className="upload-fs-notched-field">
-              <span className="upload-fs-notch-label">- Book Synopsis & Description -</span>
+              <span className="upload-fs-notch-label">Book Synopsis & Description</span>
               <textarea
                 className="upload-fs-textarea"
                 rows={4}
                 placeholder="Provide a compelling synopsis of the book to help readers discover your catalog..."
                 value={form.description}
                 onChange={update('description')}
+                disabled={isView}
               />
             </div>
           </div>
@@ -1618,27 +1728,28 @@ export default function UploadPage({ vendor, onNavigateBack }) {
           <div className="upload-fs-form-grid">
             <div className="upload-fs-row-three">
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Launch Date -</span>
+                <span className="upload-fs-notch-label">Launch Date</span>
                 <input
                   type="date"
                   className="upload-fs-input"
                   value={form.scheduledDate}
                   min={new Date().toISOString().split('T')[0]}
                   onChange={update('scheduledDate')}
+                  disabled={isView}
                 />
               </div>
 
               <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">- Launch Time (12-Hour) -</span>
+                <span className="upload-fs-notch-label">Launch Time (12-Hour)</span>
                 <ScheduleTimePicker
                   value={form.scheduledTime}
                   onChange={(val) => setForm(prev => ({ ...prev, scheduledTime: val }))}
-                  disabled={!form.scheduledDate}
+                  disabled={isView || !form.scheduledDate}
                 />
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', paddingTop: '10px' }}>
-                {form.scheduledDate && (
+                {form.scheduledDate && !isView && (
                   <button
                     type="button"
                     className="upload-fs-cancel-btn"
@@ -1668,7 +1779,7 @@ export default function UploadPage({ vendor, onNavigateBack }) {
         <div className="upload-fs-bottom-actions">
           {onNavigateBack && (
             <button type="button" className="upload-fs-cancel-btn" onClick={onNavigateBack}>
-              Cancel
+              {isView ? 'Back' : 'Cancel'}
             </button>
           )}
           <button
@@ -1676,10 +1787,18 @@ export default function UploadPage({ vendor, onNavigateBack }) {
             className="upload-fs-submit-btn"
             disabled={isSubmitting}
           >
-            {isSubmitting ? 'Uploading...' : isScheduledMode ? '📅 Schedule Book' : 'Publish Book Now'}
+            {isView ? 'Edit Book' : isSubmitting ? 'Saving...' : isEdit ? 'Save Changes' : isScheduledMode ? '📅 Schedule Book' : 'Publish Book Now'}
           </button>
         </div>
+        <div className="bb-legal-footer-links" style={{ justifyContent: 'flex-start', marginTop: '14px' }}>
+          <span>By publishing, you confirm rights compliance under BookBazar’s</span>
+          <button type="button" className="bb-legal-inline-btn" onClick={() => setLegalPolicy('terms')}>Terms &amp; Conditions</button>
+          <span>and</span>
+          <button type="button" className="bb-legal-inline-btn" onClick={() => setLegalPolicy('security')}>Data Security Policy</button>
+          <span>.</span>
+        </div>
       </form>
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
     </div>
   )
 }

@@ -27,7 +27,11 @@ const {
 const {
   getAdminSupportTickets,
   getAdminSupportTicketMessages,
+  getSupportMailInbox,
+  replySupportTicketByMail,
   sendAdminSupportTicketMessage,
+  sendSupportMailReplyDirect,
+  syncSupportMailInbox,
   updateAdminSupportTicket,
   deleteAdminSupportTicket,
 } = require('../controllers/supportTicketController');
@@ -44,9 +48,13 @@ router.get('/subscriptions', protect, authorize('admin'), getAllSubscriptions);
 router.get('/reviews', protect, authorize('admin'), getAdminReviews);
 router.patch('/reviews/:id/status', protect, authorize('admin'), updateAdminReviewStatus);
 router.delete('/reviews/:id', protect, authorize('admin'), deleteAdminReview);
+router.get('/support-mail', protect, authorize('admin'), getSupportMailInbox);
+router.post('/support-mail/reply', protect, authorize('admin'), sendSupportMailReplyDirect);
 router.get('/support-tickets', protect, authorize('admin'), getAdminSupportTickets);
+router.post('/support-tickets/sync-mail', protect, authorize('admin'), syncSupportMailInbox);
 router.get('/support-tickets/:id/messages', protect, authorize('admin'), getAdminSupportTicketMessages);
 router.post('/support-tickets/:id/messages', protect, authorize('admin'), sendAdminSupportTicketMessage);
+router.post('/support-tickets/:id/reply-mail', protect, authorize('admin'), replySupportTicketByMail);
 router.patch('/support-tickets/:id', protect, authorize('admin'), updateAdminSupportTicket);
 router.delete('/support-tickets/:id', protect, authorize('admin'), deleteAdminSupportTicket);
 router.get('/communities', protect, authorize('admin'), getAdminCommunities);

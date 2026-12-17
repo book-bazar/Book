@@ -575,12 +575,15 @@ export const DISCOUNT_PAGE_CSS = `
   transition: all 0.2s ease;
 }
 
-.discount-fs-back-btn:hover,
+.discount-fs-back-btn:hover {
+  color: #54ae44 !important;
+  border-color: #54ae44 !important;
+  background: #f0fdf4 !important;
+}
 .discount-fs-back-btn:hover svg {
   color: #54ae44 !important;
   stroke: #54ae44 !important;
-  border-color: #54ae44 !important;
-  background: #f0fdf4 !important;
+  background: transparent !important;
 }
 
 .discount-fs-title-wrap {

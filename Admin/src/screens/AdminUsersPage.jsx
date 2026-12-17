@@ -1029,7 +1029,7 @@ function AdminUserFormScreen({ user, onBack, onSave, saving }) {
           <div className="discount-fs-form-grid">
             {/* Full Name */}
             <div className="discount-fs-notched-field">
-              <span className="discount-fs-notch-label">- Full Name * -</span>
+              <span className="discount-fs-notch-label">Full Name *</span>
               <input
                 type="text"
                 className="discount-fs-input"
@@ -1044,7 +1044,7 @@ function AdminUserFormScreen({ user, onBack, onSave, saving }) {
             {/* Email & Phone */}
             <div className="discount-fs-row-two">
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Email Address * -</span>
+                <span className="discount-fs-notch-label">Email Address *</span>
                 <input
                   type="email"
                   className="discount-fs-input"
@@ -1056,7 +1056,7 @@ function AdminUserFormScreen({ user, onBack, onSave, saving }) {
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Mobile Number -</span>
+                <span className="discount-fs-notch-label">Mobile Number</span>
                 <input
                   type="tel"
                   className="discount-fs-input"
@@ -1084,7 +1084,7 @@ function AdminUserFormScreen({ user, onBack, onSave, saving }) {
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Confirm Password -</span>
+                <span className="discount-fs-notch-label">Confirm Password</span>
                 <input
                   type="password"
                   className="discount-fs-input"

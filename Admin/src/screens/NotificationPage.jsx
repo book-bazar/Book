@@ -559,7 +559,7 @@ function RecipientSelect({ value, onChange }) {
 
   return (
     <div className="discount-fs-notched-field" ref={containerRef}>
-      <span className="discount-fs-notch-label">- Recipient(s) * -</span>
+      <span className="discount-fs-notch-label">Recipient(s) *</span>
       <div
         className={`discount-fs-select-trigger ${isOpen ? 'open' : ''}`}
         onClick={() => setIsOpen((prev) => !prev)}
@@ -988,7 +988,7 @@ export default function NotificationPage() {
             <div className="discount-fs-form-grid">
               {/* Row 1: Title */}
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Title * -</span>
+                <span className="discount-fs-notch-label">Title *</span>
                 <input
                   type="text"
                   className="discount-fs-input"
@@ -1010,7 +1010,7 @@ export default function NotificationPage() {
 
               {/* Row 3: Message */}
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Message * -</span>
+                <span className="discount-fs-notch-label">Message *</span>
                 <textarea
                   className="discount-fs-input notif-fs-textarea"
                   placeholder="Write your message here..."
@@ -1145,7 +1145,7 @@ export default function NotificationPage() {
 
             <div className="discount-fs-schedule-grid">
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Time -</span>
+                <span className="discount-fs-notch-label">Time</span>
                 <ScheduleTimePicker
                   value={draft.scheduledTime}
                   onChange={(val) => setDraft((prev) => ({ ...prev, scheduledTime: val }))}
@@ -1153,7 +1153,7 @@ export default function NotificationPage() {
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Date -</span>
+                <span className="discount-fs-notch-label">Date</span>
                 <input
                   type="date"
                   className="discount-fs-input discount-fs-date-input"

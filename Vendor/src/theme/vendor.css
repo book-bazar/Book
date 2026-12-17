@@ -1490,13 +1490,19 @@ button:focus-visible { outline: 3px solid rgba(84,174,68,0.35); outline-offset: 
 .vd-books-more-btn.is-open { color:#54ae44; border-color:#b8ddb2; background:#f4faf4; }
 .vd-books-more-btn svg { width:16px; height:16px; }
 .vd-books-action-menu {
-  position:absolute; z-index:5; top:calc(100% + 4px); right:8px;
-  display:flex; flex-direction:column; gap:5px; width:190px; padding:12px;
-  border:1px solid #e3ebe5; border-radius:8px; color:#64776d; background:#fff;
-  box-shadow:0 8px 20px rgba(30,42,36,.14); text-align:left; white-space:normal;
+  position:absolute; z-index:20; top:calc(100% + 4px); right:8px;
+  display:flex; flex-direction:column; gap:2px; width:140px; padding:6px;
+  border:1px solid #d5e5d2; border-radius:10px; color:#2c3e35; background:#fff;
+  box-shadow:0 8px 24px rgba(24,42,32,.14); text-align:left;
 }
-.vd-books-action-menu strong { overflow:hidden; color:#1e2a24; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
-.vd-books-action-menu span { font-size:11px; }
+.vd-books-action-menu button {
+  display:flex; align-items:center; gap:9px; width:100%; padding:8px 10px; border:0;
+  border-radius:7px; color:#2c3e35; background:transparent; font:500 13px var(--dashboard-font);
+  cursor:pointer; text-align:left; transition:background .12s ease, color .12s ease;
+}
+.vd-books-action-menu button svg { width:15px; height:15px; flex-shrink:0; color:#4a5e54; }
+.vd-books-action-menu button:hover { color:#398d2d; background:#f4f8f5; }
+.vd-books-action-menu button:hover svg { color:#54ae44; }
 .vd-books-empty { padding:40px 12px!important; color:#9aa39d!important; text-align:center; }
 .vd-books-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-shrink:0; padding:14px 32px; border-top:1px solid #e8ecee; background:#fff; }
 .vd-books-showing,.vd-books-page-size-label { color:#7a8a82; font-size:12px; }

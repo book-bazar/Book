@@ -10,7 +10,7 @@ import { fetchVendorProfileForUser } from './services/vendorService'
 
 function App() {
   const [showSplash, setShowSplash] = useState(true)
-  const [splashMode] = useState(() => (sessionStorage.getItem('bb_vendor_intro_seen') ? 'loader' : 'video'))
+  const splashMode = 'video'
   const [view, setView] = useState('login')
   const [isRecoverySession, setIsRecoverySession] = useState(false)
   const [notice, setNotice] = useState('')
@@ -24,13 +24,11 @@ function App() {
   })
 
   useEffect(() => {
-    const duration = splashMode === 'video' ? 4000 : 1000
     const t = window.setTimeout(() => {
-      sessionStorage.setItem('bb_vendor_intro_seen', '1')
       setShowSplash(false)
-    }, duration)
+    }, 4000)
     return () => window.clearTimeout(t)
-  }, [splashMode])
+  }, [])
 
   useEffect(() => {
     let active = true

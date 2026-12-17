@@ -11,6 +11,7 @@ import AuthorProfileScreen from './AuthorProfileScreen'
 
 export default function DashboardScreen({ author, onAuthorUpdated, onLogout }) {
   const [page, setPage] = useState('Dashboard')
+  const [bookContext, setBookContext] = useState(null)
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1024 : false))
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true))
 
@@ -25,6 +26,7 @@ export default function DashboardScreen({ author, onAuthorUpdated, onLogout }) {
   }, [])
 
   const handleSelectPage = (nextPage) => {
+    setBookContext(null)
     setPage(nextPage)
     if (isMobile) setSidebarOpen(false)
   }
@@ -53,9 +55,27 @@ export default function DashboardScreen({ author, onAuthorUpdated, onLogout }) {
           transition: 'margin-left 0.22s ease, width 0.22s ease',
         }}
       >
-        {page === 'Dashboard' && <DashboardHomeScreen author={author} onNavigate={setPage} />}
-        {page === 'Uploads' && <UploadPage author={author} onNavigateBack={() => setPage('Dashboard')} />}
-        {page === 'My Books' && <BooksScreen author={author} onNavigate={setPage} />}
+        {page === 'Dashboard' && <DashboardHomeScreen author={author} onNavigate={handleSelectPage} />}
+        {page === 'Uploads' && (
+          <UploadPage
+            author={author}
+            context={bookContext}
+            onNavigateBack={() => {
+              const fromBooks = Boolean(bookContext)
+              setBookContext(null)
+              setPage(fromBooks ? 'My Books' : 'Dashboard')
+            }}
+          />
+        )}
+        {page === 'My Books' && (
+          <BooksScreen
+            author={author}
+            onOpenBook={(book, mode) => {
+              setBookContext({ book, mode })
+              setPage('Uploads')
+            }}
+          />
+        )}
         {page === 'Earnings' && <EarningsScreen />}
         {page === 'Reviews' && <ReviewsScreen author={author} />}
         {page === 'Live Stream' && <LiveStreamingScreen />}

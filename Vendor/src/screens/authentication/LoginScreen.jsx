@@ -2,12 +2,14 @@ import { useState } from 'react'
 
 import bookBazarMark from '../../assets/BookBazar logo.svg'
 import { AuthLayout, AuthCardTopbar } from '../../components/common/AuthComponents'
+import LegalPoliciesModal from '../../components/common/LegalPoliciesModal'
 import { loginVendor } from '../../services/vendorService'
 
 function Login({ onSignedIn, onSignup, notice, onForgotPassword }) {
   const [form, setForm] = useState({ email: '', password: '' })
   const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
+  const [legalPolicy, setLegalPolicy] = useState(null)
   const [pendingVendor, setPendingVendor] = useState(null)
   const upd = f => e => { setForm(p => ({ ...p, [f]: e.target.value })); setError('') }
 
@@ -68,7 +70,12 @@ function Login({ onSignedIn, onSignup, notice, onForgotPassword }) {
           {error && <p className="form-message form-message--error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit">Sign In</button>
         </form>
+        <div className="bb-legal-footer-links">
+          <span>By continuing, you agree to BookBazar&apos;s</span>
+          <button type="button" className="bb-legal-inline-btn" onClick={() => setLegalPolicy('terms')}>Legal &amp; Policies</button>
+        </div>
       </section>
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} allowSwitch onClose={() => setLegalPolicy(null)} />
     </AuthLayout>
   )
 }

@@ -76,7 +76,7 @@ export default function Signup({ onLogin, onComplete }) {
         <form onSubmit={step === 3 ? finish : nextStep} noValidate>
           {step === 1 && (
             <div className="signup-grid">
-              <AuthInput label="Store Name" value={form.storeName} onChange={updateField('storeName')} required />
+              <AuthInput label="Vendor Name" value={form.storeName} onChange={updateField('storeName')} required />
               <AuthInput label="Owner Name" value={form.ownerName} onChange={updateField('ownerName')} required />
               <AuthInput label="Email Address" type="email" value={form.email} onChange={updateField('email')} required />
               <AuthInput label="Phone Number" value={form.phone} onChange={updateField('phone')} required />

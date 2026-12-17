@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../../components/common/Icon'
+import LegalPoliciesModal from '../../components/common/LegalPoliciesModal'
 import { addAuthorForVendor, mapAuthorRow } from '../../services/vendorService'
 import { supabase } from '../../config/supabase'
 
@@ -56,6 +57,7 @@ function ThemedSelect({ value, onChange, options, placeholder }) {
           })}
         </div>
       )}
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
     </div>
   )
 }
@@ -86,6 +88,7 @@ function AuthorsScreen({ vendor }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({ penName: '', email: '', phone: '' })
+  const [legalPolicy, setLegalPolicy] = useState(null)
 
   const checkAuthorFieldUnique = async (field, rawValue) => {
     const val = String(rawValue || '').trim()
@@ -600,7 +603,14 @@ function AuthorsScreen({ vendor }) {
                     </label>
                     <label className="vd-author-terms vd-author-field-full">
                       <input type="checkbox" checked={agreedTerms} onChange={event => setAgreedTerms(event.target.checked)} />
-                      <span>I agree to the Terms of Service and Privacy Policy <em>*</em></span>
+                      <span>
+                        I agree to the{' '}
+                        <button type="button" className="bb-legal-inline-btn" onClick={e => { e.preventDefault(); e.stopPropagation(); setLegalPolicy('terms') }}>Terms &amp; Conditions</button>,{' '}
+                        <button type="button" className="bb-legal-inline-btn" onClick={e => { e.preventDefault(); e.stopPropagation(); setLegalPolicy('privacy') }}>Privacy Policy</button>,{' '}
+                        <button type="button" className="bb-legal-inline-btn" onClick={e => { e.preventDefault(); e.stopPropagation(); setLegalPolicy('security') }}>Data Security Policy</button> &amp;{' '}
+                        <button type="button" className="bb-legal-inline-btn" onClick={e => { e.preventDefault(); e.stopPropagation(); setLegalPolicy('payment') }}>Payment Terms</button>{' '}
+                        <em>*</em>
+                      </span>
                     </label>
                   </>
                 )}
@@ -619,6 +629,7 @@ function AuthorsScreen({ vendor }) {
         </div>,
         document.body
       )}
+      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
     </div>
   )
 }

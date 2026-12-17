@@ -22,17 +22,30 @@ function normalizeBook(book) {
     sales: book.sales,
     rating: Number(book.rating || 0),
     status,
+    raw: book,
   }
 }
 
-export default function BooksScreen({ author }) {
+export default function BooksScreen({ author, onOpenBook }) {
   const [tab, setTab] = useState('All')
   const [query, setQuery] = useState('')
+  const [openActionBookId, setOpenActionBookId] = useState(null)
   const [books, setBooks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pageSize, setPageSize] = useState(10)
   const [currentPage, setCurrentPage] = useState(1)
+
+  useEffect(() => {
+    if (!openActionBookId) return undefined
+    const handleOutside = (event) => {
+      if (!event.target.closest('.ad-books-action-cell')) {
+        setOpenActionBookId(null)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [openActionBookId])
 
   useEffect(() => {
     let active = true
@@ -83,7 +96,7 @@ export default function BooksScreen({ author }) {
   const safeCurrentPage = Math.min(currentPage, totalPages)
   const paginated = filtered.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize)
 
-  const changeTab = status => { setTab(status); setCurrentPage(1) }
+  const changeTab = status => { setTab(status); setCurrentPage(1); setOpenActionBookId(null) }
   const changeQuery = event => { setQuery(event.target.value); setCurrentPage(1) }
 
   return (
@@ -138,7 +151,54 @@ export default function BooksScreen({ author }) {
                 <td className="ad-books-cell-center">{book.sales ?? 0}</td>
                 <td className="ad-books-cell-center"><span className="ad-books-rating">{Number(book.rating || 0)}/5</span></td>
                 <td className="ad-books-cell-center"><span className={`ad-badge ad-badge--${statusColor(book.status)}`}>{book.status}</span></td>
-                <td className="ad-books-cell-center"><span>—</span></td>
+                <td className="ad-books-cell-center ad-books-action-cell">
+                  <button
+                    className={`ad-books-more-btn ${openActionBookId === book.id ? 'is-open' : ''}`}
+                    type="button"
+                    aria-label={`More actions for ${book.title}`}
+                    aria-expanded={openActionBookId === book.id}
+                    aria-controls={`ad-book-actions-${book.id}`}
+                    onClick={() => setOpenActionBookId(currentId => currentId === book.id ? null : book.id)}
+                  >
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="12" cy="5" r="1.7" />
+                      <circle cx="12" cy="12" r="1.7" />
+                      <circle cx="12" cy="19" r="1.7" />
+                    </svg>
+                  </button>
+                  {openActionBookId === book.id && (
+                    <div className="ad-books-action-menu" id={`ad-book-actions-${book.id}`} role="menu" aria-label={`Actions for ${book.title}`}>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenActionBookId(null)
+                          onOpenBook?.(book.raw, 'view')
+                        }}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <span>View</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenActionBookId(null)
+                          onOpenBook?.(book.raw, 'edit')
+                        }}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                        </svg>
+                        <span>Edit</span>
+                      </button>
+                    </div>
+                  )}
+                </td>
               </tr>
             )) : (
               <tr><td className="ad-books-empty" colSpan="10">{error ? 'Books could not be loaded.' : 'No books match your filters.'}</td></tr>

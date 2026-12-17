@@ -1217,7 +1217,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                   <div className="discount-fs-form-grid">
                     <div className="discount-fs-row-two">
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Store Name * -</span>
+                        <span className="discount-fs-notch-label">Vendor Name *</span>
                         <input
                           type="text"
                           className="discount-fs-input"
@@ -1228,7 +1228,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Tagline / Slogan -</span>
+                        <span className="discount-fs-notch-label">Tagline / Slogan</span>
                         <input
                           type="text"
                           className="discount-fs-input"
@@ -1241,7 +1241,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
 
                     <div className="discount-fs-row-two">
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Support Email * -</span>
+                        <span className="discount-fs-notch-label">Support Email *</span>
                         <input
                           type="email"
                           className="discount-fs-input"
@@ -1252,7 +1252,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Support Contact Phone -</span>
+                        <span className="discount-fs-notch-label">Support Contact Phone</span>
                         <input
                           type="tel"
                           className="discount-fs-input"
@@ -1264,7 +1264,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                     </div>
 
                     <div className="discount-fs-notched-field">
-                      <span className="discount-fs-notch-label">- Headquarters / Store Address -</span>
+                      <span className="discount-fs-notch-label">Headquarters / Store Address</span>
                       <input
                         type="text"
                         className="discount-fs-input"
@@ -1288,7 +1288,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                   <div className="discount-fs-form-grid">
                     <div className="discount-fs-row-three">
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Store Currency * -</span>
+                        <span className="discount-fs-notch-label">Store Currency *</span>
                         <select
                           className="discount-fs-select"
                           value={settings.currency}
@@ -1306,7 +1306,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Timezone * -</span>
+                        <span className="discount-fs-notch-label">Timezone *</span>
                         <select
                           className="discount-fs-select"
                           value={settings.timezone}
@@ -1321,7 +1321,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Default Language -</span>
+                        <span className="discount-fs-notch-label">Default Language</span>
                         <select
                           className="discount-fs-select"
                           value={settings.language}
@@ -1338,7 +1338,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
 
                     <div className="discount-fs-row-three">
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Free Shipping Above ({settings.currencySymbol}) -</span>
+                        <span className="discount-fs-notch-label">Free Shipping Above ({settings.currencySymbol})</span>
                         <input
                           type="number"
                           className="discount-fs-input"
@@ -1350,7 +1350,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Standard Shipping Fee ({settings.currencySymbol}) -</span>
+                        <span className="discount-fs-notch-label">Standard Shipping Fee ({settings.currencySymbol})</span>
                         <input
                           type="number"
                           className="discount-fs-input"
@@ -1362,7 +1362,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Vendor Commission (%) -</span>
+                        <span className="discount-fs-notch-label">Vendor Commission (%)</span>
                         <input
                           type="number"
                           className="discount-fs-input"
@@ -1447,7 +1447,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
 
                 <div className="discount-fs-form-grid">
                   <div className="discount-fs-notched-field">
-                    <span className="discount-fs-notch-label">- Full Display Name * -</span>
+                    <span className="discount-fs-notch-label">Full Display Name *</span>
                     <input
                       type="text"
                       className="discount-fs-input"
@@ -1460,7 +1460,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
 
                   <div className="discount-fs-row-two">
                     <div className="discount-fs-notched-field">
-                      <span className="discount-fs-notch-label">- Email Address (Read-only) -</span>
+                      <span className="discount-fs-notch-label">Email Address (Read-only)</span>
                       <input
                         type="email"
                         className="discount-fs-input"
@@ -1471,7 +1471,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                     </div>
 
                     <div className="discount-fs-notched-field">
-                      <span className="discount-fs-notch-label">- Mobile Phone Number -</span>
+                      <span className="discount-fs-notch-label">Mobile Phone Number</span>
                       <input
                         type="tel"
                         className="discount-fs-input"
@@ -1604,7 +1604,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                   <div className="discount-fs-form-grid">
                     <div className="discount-fs-row-two">
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Low Stock Warning Threshold -</span>
+                        <span className="discount-fs-notch-label">Low Stock Warning Threshold</span>
                         <input
                           type="number"
                           className="discount-fs-input"
@@ -1616,7 +1616,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Minimum Order Basket Value ({settings.currencySymbol}) -</span>
+                        <span className="discount-fs-notch-label">Minimum Order Basket Value ({settings.currencySymbol})</span>
                         <input
                           type="number"
                           className="discount-fs-input"
@@ -1793,7 +1793,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
 
                   <form onSubmit={handlePasswordSubmit} className="discount-fs-form-grid">
                     <div className="discount-fs-notched-field">
-                      <span className="discount-fs-notch-label">- Current Password * -</span>
+                      <span className="discount-fs-notch-label">Current Password *</span>
                       <input
                         type={showPassword ? 'text' : 'password'}
                         className="discount-fs-input"
@@ -1806,7 +1806,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
 
                     <div className="discount-fs-row-two">
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- New Password (Min 6 chars) * -</span>
+                        <span className="discount-fs-notch-label">New Password (Min 6 chars) *</span>
                         <input
                           type={showPassword ? 'text' : 'password'}
                           className="discount-fs-input"
@@ -1818,7 +1818,7 @@ export default function SettingsPage({ onNavigate, initialTab = 'general' }) {
                       </div>
 
                       <div className="discount-fs-notched-field">
-                        <span className="discount-fs-notch-label">- Confirm New Password * -</span>
+                        <span className="discount-fs-notch-label">Confirm New Password *</span>
                         <input
                           type={showPassword ? 'text' : 'password'}
                           className="discount-fs-input"

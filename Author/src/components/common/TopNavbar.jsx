@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import bookBazarLogoSvg from '../../assets/BookBazar logo.svg'
 import Icon from './Icon'
+import LegalPoliciesModal from './LegalPoliciesModal'
 
 const TOP_NAVBAR_CSS = `
 :root {
@@ -384,6 +385,26 @@ const TOP_NAVBAR_CSS = `
   border-color: #54ae44;
   color: #1a4d16;
 }
+.top-nav-theme-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid #d5ebd3;
+  background: #f4faf3;
+  color: #2e6924;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  padding: 0;
+  flex-shrink: 0;
+}
+.top-nav-theme-btn:hover {
+  background: #54ae44;
+  border-color: #54ae44;
+  color: #ffffff;
+}
 .top-nav-notification-badge {
   position: absolute;
   top: -4px;
@@ -691,6 +712,16 @@ export default function TopNavbar({
   const [canScrollRight, setCanScrollRight] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [legalOpen, setLegalOpen] = useState(false)
+  const [darkMode, setDarkMode] = useState(() => (
+    typeof window !== 'undefined' && window.localStorage.getItem('bb-author-theme') === 'dark'
+  ))
+
+  useEffect(() => {
+    const nextTheme = darkMode ? 'dark' : 'light'
+    document.documentElement.setAttribute('data-theme', nextTheme)
+    window.localStorage.setItem('bb-author-theme', nextTheme)
+  }, [darkMode])
 
   // Drag-to-scroll tracking
   const isDraggingRef = useRef(false)
@@ -842,8 +873,27 @@ export default function TopNavbar({
             </button>
           </div>
 
-          {/* Right: Notifications & Profile Pill */}
+          {/* Right: Theme Toggle, Notifications & Profile Pill */}
           <div className="top-nav-right">
+          <button
+            type="button"
+            className="top-nav-theme-btn"
+            onClick={() => setDarkMode(prev => !prev)}
+            aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {darkMode ? (
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
+
           <div className="top-nav-notification-wrap" ref={notifRef}>
             <button
               type="button"
@@ -896,6 +946,18 @@ export default function TopNavbar({
                   <strong>{authorName}</strong>
                   <small>{authorEmail}</small>
                 </div>
+                <div className="profile-menu-divider" />
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={() => {
+                    setProfileOpen(false)
+                    setLegalOpen(true)
+                  }}
+                >
+                  <Icon name="books" />
+                  <span>Legal &amp; Policies</span>
+                </button>
                 <div className="profile-menu-divider" />
                 <button
                   type="button"
@@ -962,6 +1024,7 @@ export default function TopNavbar({
           </button>
         </div>
       </aside>
+      <LegalPoliciesModal open={legalOpen} initialPolicy="terms" allowSwitch onClose={() => setLegalOpen(false)} />
     </>
   )
 }

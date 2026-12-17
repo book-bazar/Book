@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import introVideo from '../../assets/intro.mp4'
 
 const BOOK_LOADER_CSS = `
@@ -116,6 +117,16 @@ const BOOK_LOADER_CSS = `
 `
 
 export default function SplashScreen({ mode = 'video' }) {
+  const videoRef = useRef(null)
+
+  useEffect(() => {
+    if (mode !== 'video') return
+    const el = videoRef.current
+    if (el) {
+      el.play().catch(() => {})
+    }
+  }, [mode])
+
   if (mode === 'loader') {
     return (
       <main className="bb-book-loader-wrap" aria-label="Book Bazar loading">
@@ -138,6 +149,7 @@ export default function SplashScreen({ mode = 'video' }) {
 
   return (
     <main
+      className="bb-intro-splash"
       aria-label="Book Bazar loading"
       style={{
         minHeight: '100dvh',
@@ -146,22 +158,27 @@ export default function SplashScreen({ mode = 'video' }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#ffffff',
+        background: 'linear-gradient(180deg, #f1f1f1 0%, #ededed 55%, #e9e9e9 100%)',
         overflow: 'hidden',
       }}
     >
       <video
+        ref={videoRef}
         src={introVideo}
+        preload="auto"
         autoPlay
         muted
         playsInline
-        loop
         style={{
           width: '100%',
           height: '100%',
-          objectFit: 'cover',
+          maxWidth: '100%',
+          maxHeight: '100%',
+          objectFit: 'contain',
           objectPosition: 'center',
           display: 'block',
+          WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%)',
+          maskImage: 'linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%)',
         }}
       />
     </main>

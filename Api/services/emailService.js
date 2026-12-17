@@ -336,4 +336,73 @@ const sendApplicationApprovedEmail = async ({
   }
 };
 
-module.exports = { sendEmailOtp, sendApplicationApprovedEmail };
+const sendSupportReplyEmail = async ({ to, customerName, ticketId, subject, replyText, originalMessage }) => {
+  const recipient = String(to || '').trim();
+  if (!recipient) {
+    throw new Error('Recipient email address is required');
+  }
+
+  const cleanSubject = String(subject || 'Your BookBazar Support Request').trim();
+  const mailSubject = cleanSubject.toLowerCase().startsWith('re:')
+    ? cleanSubject
+    : `Re: ${cleanSubject}${ticketId ? ` [${ticketId}]` : ''}`;
+  const greetingName = customerName ? String(customerName).trim() : 'Customer';
+
+  const text = [
+    `Hello ${greetingName},`,
+    '',
+    String(replyText || '').trim(),
+    '',
+    ...(originalMessage ? ['--- Original Message ---', String(originalMessage).trim(), ''] : []),
+    'Warm regards,',
+    'BookBazar Support Team',
+  ].join('\n');
+
+  const html = `
+    <div style="margin:0;background:#f5f7f2;padding:32px 16px;font-family:Arial,sans-serif;color:#263128">
+      <div style="max-width:600px;margin:auto;background:#ffffff;border:1px solid #e2ebe0;border-radius:14px;overflow:hidden">
+        <div style="background:#54ae44;padding:22px 28px;color:#ffffff">
+          <div style="font-size:20px;font-weight:700">BookBazar Support</div>
+          ${ticketId ? `<div style="font-size:12px;opacity:0.9;margin-top:4px">Ticket ${escapeHtml(ticketId)}</div>` : ''}
+        </div>
+        <div style="padding:28px">
+          <p style="margin:0 0 14px;font-size:15px;font-weight:700;color:#1a2e16">Hello ${escapeHtml(greetingName)},</p>
+          <div style="font-size:14px;line-height:1.65;color:#263128;white-space:pre-line">${escapeHtml(String(replyText || '').trim())}</div>
+          ${
+            originalMessage
+              ? `<div style="margin-top:22px;padding:14px 16px;background:#f7faf6;border-left:3px solid #54ae44;border-radius:6px;font-size:12.5px;color:#5b6b5e">
+                  <div style="font-weight:700;margin-bottom:6px;color:#2e6924">Original Message</div>
+                  <div style="white-space:pre-line">${escapeHtml(String(originalMessage).trim())}</div>
+                </div>`
+              : ''
+          }
+          <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e8f0e6;font-size:13px;color:#5b6b5e">
+            Warm regards,<br/>
+            <strong style="color:#2e6924">BookBazar Support Team</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (process.env.BREVO_API_KEY) {
+    await sendViaBrevoApi({ to: recipient, subject: mailSubject, text, html });
+    return { sent: true, via: 'brevo' };
+  }
+
+  const transporter = createTransporter();
+  if (!transporter) {
+    throw new Error('SMTP/Brevo email service is not configured');
+  }
+
+  await transporter.sendMail({
+    from: process.env.SMTP_FROM,
+    to: recipient,
+    subject: mailSubject,
+    text,
+    html,
+  });
+  return { sent: true, via: 'smtp' };
+};
+
+module.exports = { sendEmailOtp, sendApplicationApprovedEmail, sendSupportReplyEmail };

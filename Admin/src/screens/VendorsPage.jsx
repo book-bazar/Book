@@ -578,7 +578,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!form.storeName.trim() || !form.ownerName.trim() || !form.email.trim()) {
-      setError('Store name, owner name, and email are required.')
+      setError('Vendor name, owner name, and email are required.')
       return
     }
     const backendStatus = form.status === 'Active' ? 'approved' : form.status === 'Rejected' ? 'rejected' : 'pending'
@@ -649,7 +649,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
             <div className="discount-fs-form-grid">
               <div className="discount-fs-row-two">
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Store Name * -</span>
+                  <span className="discount-fs-notch-label">Vendor Name *</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -660,7 +660,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Owner Full Name * -</span>
+                  <span className="discount-fs-notch-label">Owner Full Name *</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -673,7 +673,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
 
               <div className="discount-fs-row-two">
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Email Address * -</span>
+                  <span className="discount-fs-notch-label">Email Address *</span>
                   <input
                     type="email"
                     className="discount-fs-input"
@@ -684,7 +684,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Mobile Phone Number * -</span>
+                  <span className="discount-fs-notch-label">Mobile Phone Number *</span>
                   <input
                     type="tel"
                     className="discount-fs-input"
@@ -697,7 +697,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
 
               <div className="discount-fs-row-two">
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- Store Category -</span>
+                  <span className="discount-fs-notch-label">Store Category</span>
                   <select
                     className="discount-fs-select"
                     value={form.category}
@@ -712,7 +712,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- GSTIN / Tax ID -</span>
+                  <span className="discount-fs-notch-label">GSTIN / Tax ID</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -724,7 +724,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Street Address -</span>
+                <span className="discount-fs-notch-label">Street Address</span>
                 <input
                   type="text"
                   className="discount-fs-input"
@@ -736,7 +736,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
 
               <div className="discount-fs-row-three">
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- City * -</span>
+                  <span className="discount-fs-notch-label">City *</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -747,7 +747,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- State * -</span>
+                  <span className="discount-fs-notch-label">State *</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -758,7 +758,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
                 </div>
 
                 <div className="discount-fs-notched-field">
-                  <span className="discount-fs-notch-label">- PIN Code -</span>
+                  <span className="discount-fs-notch-label">PIN Code</span>
                   <input
                     type="text"
                     className="discount-fs-input"
@@ -770,7 +770,7 @@ function VendorEditScreen({ vendor, onBack, onSave, saving }) {
               </div>
 
               <div className="discount-fs-notched-field">
-                <span className="discount-fs-notch-label">- Account Status * -</span>
+                <span className="discount-fs-notch-label">Account Status *</span>
                 <select
                   className="discount-fs-select"
                   value={form.status}

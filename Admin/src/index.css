@@ -22,3 +22,743 @@ body { margin: 0; font-family: 'Inter', sans-serif; background: #f5fff5; }
   cursor: pointer;
 }
 
+/* Dark Mode Theme */
+html[data-theme="dark"],
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root {
+  background: #000000 !important;
+  color: #f5f5f5 !important;
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] .top-nav-header {
+  background: #0a0a0a !important;
+  border-bottom-color: #242424 !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5) !important;
+}
+
+html[data-theme="dark"] .top-nav-brand-title {
+  color: #65c454 !important;
+}
+
+html[data-theme="dark"] .top-nav-brand-badge {
+  background: #161616 !important;
+  color: #7ee06e !important;
+  border-color: #262626 !important;
+}
+
+html[data-theme="dark"] .top-nav-item:not(.active) {
+  color: #b3b3b3 !important;
+}
+
+html[data-theme="dark"] .top-nav-item:not(.active):hover {
+  background: #1a1a1a !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .top-nav-theme-btn,
+html[data-theme="dark"] .top-nav-notification-wrap .header-icon,
+html[data-theme="dark"] .top-nav-arrow-btn {
+  background: #161616 !important;
+  border-color: #262626 !important;
+  color: #9ed994 !important;
+}
+
+html[data-theme="dark"] .top-nav-profile-pill {
+  background: #161616 !important;
+  border-color: #262626 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .top-nav-user-name {
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .top-nav-profile-dropdown,
+html[data-theme="dark"] .top-nav-dropdown-menu {
+  background: #111111 !important;
+  border-color: #262626 !important;
+  color: #f5f5f5 !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65) !important;
+}
+
+html[data-theme="dark"] .top-nav-profile-menu-header {
+  border-bottom-color: #262626 !important;
+}
+
+html[data-theme="dark"] .top-nav-profile-menu-header strong {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .top-nav-profile-menu-header small {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .top-nav-profile-menu-item {
+  color: #e5e5e5 !important;
+}
+
+html[data-theme="dark"] .top-nav-profile-menu-item:hover {
+  background: #1c1c1c !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] main,
+html[data-theme="dark"] .dashboard-modern-page,
+html[data-theme="dark"] .admin-page,
+html[data-theme="dark"] [class*="-page"] {
+  background: #000000 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .dashboard-modern-title h1 {
+  color: #65c454 !important;
+}
+
+html[data-theme="dark"] .dashboard-modern-title p,
+html[data-theme="dark"] .dashboard-chart-title-wrap p,
+html[data-theme="dark"] .dashboard-summary-grid .stat-title,
+html[data-theme="dark"] .dashboard-revenue-grid .stat-title,
+html[data-theme="dark"] .stat-title,
+html[data-theme="dark"] .dashboard-summary-grid .stat-card p,
+html[data-theme="dark"] .dashboard-revenue-grid .stat-card p,
+html[data-theme="dark"] .stat-card p {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .dashboard-summary-grid .stat-value,
+html[data-theme="dark"] .dashboard-revenue-grid .stat-value,
+html[data-theme="dark"] .stat-value {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .dashboard-summary-grid .stat-card,
+html[data-theme="dark"] .dashboard-revenue-grid .stat-card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .dashboard-chart-card,
+html[data-theme="dark"] .sales-graph-card,
+html[data-theme="dark"] .upload-fs-section,
+html[data-theme="dark"] .upload-fs-card,
+html[data-theme="dark"] .upload-fs-upload-tile,
+html[data-theme="dark"] .discount-fs-card,
+html[data-theme="dark"] .detail-fs-card,
+html[data-theme="dark"] .settings-card,
+html[data-theme="dark"] .table-wrap,
+html[data-theme="dark"] .books-table-wrap,
+html[data-theme="dark"] .authors-table-wrap,
+html[data-theme="dark"] .vendors-table-wrap {
+  background: #111111 !important;
+  border-color: #262626 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .dashboard-chart-title-wrap h2,
+html[data-theme="dark"] .upload-fs-section-title,
+html[data-theme="dark"] .detail-fs-meta-value,
+html[data-theme="dark"] .chart-legend-item,
+html[data-theme="dark"] .pie-legend-label,
+html[data-theme="dark"] .pie-legend-value,
+html[data-theme="dark"] .sales-headline-value,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3 {
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .sales-dropdown-select,
+html[data-theme="dark"] .dashboard-modern-actions button {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .upload-fs-notch-label,
+html[data-theme="dark"] .discount-fs-notch-label {
+  background: #111111 !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .upload-fs-input,
+html[data-theme="dark"] .upload-fs-textarea,
+html[data-theme="dark"] .upload-fs-select-trigger,
+html[data-theme="dark"] .upload-fs-searchable-trigger,
+html[data-theme="dark"] .upload-fs-select-trigger.disabled,
+html[data-theme="dark"] .upload-fs-searchable-trigger.disabled,
+html[data-theme="dark"] .upload-fs-time-picker-wrapper,
+html[data-theme="dark"] .upload-fs-time-picker-wrapper.disabled,
+html[data-theme="dark"] .discount-fs-input,
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+  background: #0a0a0a !important;
+  border-color: #2a2a2a !important;
+  color: #f5f5f5 !important;
+  opacity: 1 !important;
+}
+
+html[data-theme="dark"] .upload-fs-input[readonly],
+html[data-theme="dark"] .upload-fs-input:disabled,
+html[data-theme="dark"] .upload-fs-textarea:disabled,
+html[data-theme="dark"] .upload-fs-time-input,
+html[data-theme="dark"] .upload-fs-time-input:disabled,
+html[data-theme="dark"] .upload-fs-select-trigger .selected-text,
+html[data-theme="dark"] .upload-fs-searchable-trigger .selected-text {
+  color: #f5f5f5 !important;
+  -webkit-text-fill-color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .upload-fs-select-trigger .placeholder-text,
+html[data-theme="dark"] .upload-fs-searchable-trigger .placeholder-text {
+  color: #737373 !important;
+}
+
+html[data-theme="dark"] .upload-fs-select-menu,
+html[data-theme="dark"] .upload-fs-dropdown-menu,
+html[data-theme="dark"] .upload-fs-searchable-menu,
+html[data-theme="dark"] .discount-fs-dropdown-menu {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .upload-fs-searchable-search-wrap {
+  background: #141414 !important;
+  border-bottom-color: #262626 !important;
+}
+
+html[data-theme="dark"] .upload-fs-searchable-search-input {
+  background: #0a0a0a !important;
+  border-color: #2a2a2a !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .upload-fs-searchable-empty {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .upload-fs-dropdown-item,
+html[data-theme="dark"] .upload-fs-searchable-item,
+html[data-theme="dark"] .discount-fs-dropdown-item {
+  color: #ededed !important;
+  background: transparent !important;
+}
+
+html[data-theme="dark"] .upload-fs-dropdown-item .item-title,
+html[data-theme="dark"] .upload-fs-searchable-item .item-title {
+  color: #ededed !important;
+}
+
+html[data-theme="dark"] .upload-fs-searchable-item .item-sub {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .upload-fs-dropdown-item:not(.selected):hover,
+html[data-theme="dark"] .upload-fs-searchable-item:not(.active):hover,
+html[data-theme="dark"] .discount-fs-dropdown-item:not(.selected):hover {
+  background: #1f1f1f !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .upload-fs-dropdown-item:not(.selected):hover .item-title,
+html[data-theme="dark"] .upload-fs-searchable-item:not(.active):hover .item-title {
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .upload-fs-dropdown-item.selected,
+html[data-theme="dark"] .upload-fs-dropdown-item.selected:hover,
+html[data-theme="dark"] .upload-fs-searchable-item.active,
+html[data-theme="dark"] .upload-fs-searchable-item.active:hover,
+html[data-theme="dark"] .discount-fs-dropdown-item.selected,
+html[data-theme="dark"] .discount-fs-dropdown-item.selected:hover {
+  background: #54ae44 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .upload-fs-dropdown-item.selected .item-title,
+html[data-theme="dark"] .upload-fs-dropdown-item.selected .item-check,
+html[data-theme="dark"] .upload-fs-searchable-item.active .item-title,
+html[data-theme="dark"] .upload-fs-searchable-item.active .item-sub,
+html[data-theme="dark"] .upload-fs-searchable-item.active .item-check,
+html[data-theme="dark"] .discount-fs-dropdown-item.selected .item-check {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] select option {
+  background: #161616 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] table th {
+  background: #161616 !important;
+  color: #b3b3b3 !important;
+  border-bottom-color: #262626 !important;
+}
+
+html[data-theme="dark"] table td {
+  color: #ededed !important;
+  border-bottom-color: #1f1f1f !important;
+}
+
+html[data-theme="dark"] table tbody tr:hover td {
+  background: #1a1a1a !important;
+}
+
+/* All Remaining Admin Screens Dark Mode */
+html[data-theme="dark"] .splash-screen,
+html[data-theme="dark"] .books-page,
+html[data-theme="dark"] .authors-page,
+html[data-theme="dark"] .vendors-page,
+html[data-theme="dark"] .customers-page,
+html[data-theme="dark"] .subscribers-page,
+html[data-theme="dark"] .discounts-page,
+html[data-theme="dark"] .community-page,
+html[data-theme="dark"] .notifications-page,
+html[data-theme="dark"] .settings-page,
+html[data-theme="dark"] .support-page,
+html[data-theme="dark"] .reviews-page,
+html[data-theme="dark"] .live-streaming-page {
+  background: #000000 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] [class$="-header"]:not(.top-nav-header),
+html[data-theme="dark"] [class$="-controls"],
+html[data-theme="dark"] [class$="-footer"] {
+  background: #000000 !important;
+  border-color: #262626 !important;
+  color: #ededed !important;
+}
+
+html[data-theme="dark"] [class$="-card"]:not(.stat-icon),
+html[data-theme="dark"] [class$="-panel"],
+html[data-theme="dark"] [class$="-modal"],
+html[data-theme="dark"] [class$="-drawer"],
+html[data-theme="dark"] [class$="-table-wrap"],
+html[data-theme="dark"] .splash-card,
+html[data-theme="dark"] .feature-coming-card,
+html[data-theme="dark"] .feature-coming-chat-bubble,
+html[data-theme="dark"] .cdv-sidebar,
+html[data-theme="dark"] .cdv-main,
+html[data-theme="dark"] .cdv-chat-subbar,
+html[data-theme="dark"] .books-action-menu,
+html[data-theme="dark"] [class$="-action-menu"],
+html[data-theme="dark"] [class$="-dropdown-menu"] {
+  background: #111111 !important;
+  border-color: #262626 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .books-action-menu::before,
+html[data-theme="dark"] [class$="-action-menu"]::before {
+  background: #111111 !important;
+  border-color: #262626 !important;
+}
+
+html[data-theme="dark"] .books-action-menu button:not(.books-action-delete),
+html[data-theme="dark"] [class$="-action-menu"] button:not(.books-action-delete) {
+  color: #ededed !important;
+  background: transparent !important;
+}
+
+html[data-theme="dark"] .books-action-menu button:not(.books-action-delete) svg,
+html[data-theme="dark"] [class$="-action-menu"] button:not(.books-action-delete) svg {
+  color: #a3a3a3 !important;
+  stroke: currentColor !important;
+}
+
+html[data-theme="dark"] .books-action-menu button:not(.books-action-delete):hover,
+html[data-theme="dark"] [class$="-action-menu"] button:not(.books-action-delete):hover {
+  background: #1c1c1c !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .books-action-menu button:not(.books-action-delete):hover svg,
+html[data-theme="dark"] [class$="-action-menu"] button:not(.books-action-delete):hover svg {
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .books-action-menu button.books-action-delete {
+  color: #f87171 !important;
+  background: transparent !important;
+}
+
+html[data-theme="dark"] .books-action-menu button.books-action-delete svg {
+  color: #f87171 !important;
+}
+
+html[data-theme="dark"] .books-action-menu button.books-action-delete:hover {
+  background: rgba(239, 68, 68, 0.14) !important;
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] .books-more-btn,
+html[data-theme="dark"] .books-pg-btn:not(.current):not(.next),
+html[data-theme="dark"] .books-page-size,
+html[data-theme="dark"] .cust-edit-btn,
+html[data-theme="dark"] .cust-del-btn,
+html[data-theme="dark"] [class$="-pg-btn"]:not(.current):not(.next),
+html[data-theme="dark"] [class$="-page-button"]:not(.current):not(.next),
+html[data-theme="dark"] [class$="-more-btn"] {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #e5e5e5 !important;
+}
+
+html[data-theme="dark"] [class$="-tab"]:not(.active),
+html[data-theme="dark"] [class$="-tab"] {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] [class$="-tab"].active {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .live-status-badge,
+html[data-theme="dark"] .live-viewers {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] p,
+html[data-theme="dark"] span:not(.stat-icon):not(.stat-badge):not(.author-publisher-tag):not([class*="badge"]):not([class*="status"]):not([class*="dot"]),
+html[data-theme="dark"] label,
+html[data-theme="dark"] strong,
+html[data-theme="dark"] small {
+  color: inherit;
+}
+
+html[data-theme="dark"] h1 {
+  color: #65c454 !important;
+}
+
+/* Universal Dark Mode Audit Overrides */
+html[data-theme="dark"] [class*="-stat"]:not([class*="-stat-icon"]):not([class*="-status"]):not([class*="-state"]) {
+  background: #111111 !important;
+  border-color: #262626 !important;
+  color: #ededed !important;
+}
+
+html[data-theme="dark"] [class*="-stat"]:not([class*="-stat-icon"]):not([class*="-status"]) strong {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] [class*="-stat"]:not([class*="-stat-icon"]):not([class*="-status"]) span:not([class*="-icon"]) {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] [class*="-search"]:not(input) {
+  background: #0a0a0a !important;
+  border-color: #2a2a2a !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] [class*="-search"] input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #737373 !important;
+}
+
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .auth-shell,
+html[data-theme="dark"] .forgot-hint-box,
+html[data-theme="dark"] .detail-fs-meta-row {
+  background: #111111 !important;
+  border-color: #262626 !important;
+  color: #f5f5f5 !important;
+}
+
+/* Upload & Fullscreen Root Dark Mode */
+html[data-theme="dark"] .upload-fs-root,
+html[data-theme="dark"] [class*="-fs-root"] {
+  background: #000000 !important;
+  color: #f5f5f5 !important;
+}
+
+.upload-fs-back-btn,
+.discount-fs-back-btn,
+.cdv-back-btn,
+.cdv-exact-mem-back-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid #d4ebd0 !important;
+  background: #f7faf7 !important;
+  color: #2b7a1e !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  flex-shrink: 0 !important;
+}
+
+.upload-fs-back-btn:hover,
+.discount-fs-back-btn:hover,
+.cdv-back-btn:hover,
+.cdv-exact-mem-back-btn:hover {
+  background: #eaf5e7 !important;
+  border-color: #54ae44 !important;
+  color: #2b7a1e !important;
+  transform: translateX(-2px) !important;
+}
+
+.upload-fs-back-btn:hover svg,
+.discount-fs-back-btn:hover svg,
+.cdv-back-btn:hover svg,
+.cdv-exact-mem-back-btn:hover svg {
+  background: transparent !important;
+  color: #2b7a1e !important;
+  stroke: #2b7a1e !important;
+}
+
+html[data-theme="dark"] .upload-fs-back-btn,
+html[data-theme="dark"] .discount-fs-back-btn,
+html[data-theme="dark"] .cdv-back-btn,
+html[data-theme="dark"] .cdv-exact-mem-back-btn,
+html[data-theme="dark"] .upload-fs-cancel-btn {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #ededed !important;
+}
+
+html[data-theme="dark"] .upload-fs-back-btn:hover,
+html[data-theme="dark"] .discount-fs-back-btn:hover,
+html[data-theme="dark"] .cdv-back-btn:hover,
+html[data-theme="dark"] .cdv-exact-mem-back-btn:hover,
+html[data-theme="dark"] .upload-fs-cancel-btn:hover {
+  background: #000000 !important;
+  border-color: #54ae44 !important;
+  color: #54ae44 !important;
+  transform: translateX(-2px) !important;
+}
+
+html[data-theme="dark"] .upload-fs-back-btn:hover svg,
+html[data-theme="dark"] .discount-fs-back-btn:hover svg,
+html[data-theme="dark"] .cdv-back-btn:hover svg,
+html[data-theme="dark"] .cdv-exact-mem-back-btn:hover svg {
+  background: transparent !important;
+  color: #54ae44 !important;
+  stroke: #54ae44 !important;
+}
+
+html[data-theme="dark"] .upload-fs-title {
+  color: #65c454 !important;
+}
+
+html[data-theme="dark"] .upload-fs-subtitle {
+  color: #a3a3a3 !important;
+}
+
+/* Upload Tiles, Schedule Picker, Tabs & Badges Dark Mode */
+html[data-theme="dark"] .upload-fs-upload-icon-box {
+  background: #161616 !important;
+  border-color: #262626 !important;
+}
+
+html[data-theme="dark"] .upload-fs-upload-btn {
+  background: #161616 !important;
+  border-color: #2a2a2a !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .upload-fs-upload-tile:hover .upload-fs-upload-btn {
+  background: #54ae44 !important;
+  border-color: #54ae44 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .upload-fs-upload-title {
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .upload-fs-upload-sub {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .upload-fs-time-picker-wrapper {
+  background: #0a0a0a !important;
+  border-color: #2a2a2a !important;
+}
+
+html[data-theme="dark"] .upload-fs-time-text-input {
+  background: transparent !important;
+  border: 0 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .upload-fs-ampm-segmented {
+  background: #1c1c1c !important;
+  border-color: #262626 !important;
+}
+
+html[data-theme="dark"] .upload-fs-ampm-btn:not(.active) {
+  background: transparent !important;
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .upload-fs-schedule-banner {
+  background: #111111 !important;
+  border-color: #262626 !important;
+  color: #e5e5e5 !important;
+}
+
+html[data-theme="dark"] .schedule-badge {
+  background: #181818 !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .books-tabs button:not(.active),
+html[data-theme="dark"] .authors-tabs button:not(.active),
+html[data-theme="dark"] .vendors-tabs button:not(.active) {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .books-tabs button.active,
+html[data-theme="dark"] .authors-tabs button.active,
+html[data-theme="dark"] .vendors-tabs button.active {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .books-tab-count,
+html[data-theme="dark"] .authors-tab-count,
+html[data-theme="dark"] .vendors-tab-count {
+  background: #242424 !important;
+  color: #e5e5e5 !important;
+}
+
+html[data-theme="dark"] .books-tabs button.active .books-tab-count,
+html[data-theme="dark"] .authors-tabs button.active .authors-tab-count,
+html[data-theme="dark"] .vendors-tabs button.active .vendors-tab-count {
+  background: #54ae44 !important;
+  color: #ffffff !important;
+}
+
+/* Divider Lines Dark Mode */
+html[data-theme="dark"] .upload-fs-header,
+html[data-theme="dark"] .books-tabs-row,
+html[data-theme="dark"] .authors-tabs-row,
+html[data-theme="dark"] .vendors-tabs-row,
+html[data-theme="dark"] .customers-tabs-row,
+html[data-theme="dark"] .subscribers-tabs-row,
+html[data-theme="dark"] .discounts-tabs-row,
+html[data-theme="dark"] .settings-tabs-row,
+html[data-theme="dark"] [class*="-tabs-row"] {
+  border-color: #262626 !important;
+}
+
+/* Sales Analytics & Recent Orders Dark Mode */
+html[data-theme="dark"] .sales-graph-section,
+html[data-theme="dark"] .recent-orders-section {
+  background: #111111 !important;
+  border-color: #262626 !important;
+  color: #f5f5f5 !important;
+}
+
+html[data-theme="dark"] .sales-headline-stats {
+  background: transparent !important;
+  border: 0 !important;
+  color: #e5e5e5 !important;
+}
+
+html[data-theme="dark"] .sales-headline-title,
+html[data-theme="dark"] .sales-headline-val,
+html[data-theme="dark"] .recent-orders-head h2 {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .sales-headline-sub,
+html[data-theme="dark"] .recent-orders-head p,
+html[data-theme="dark"] .sales-graph-footer {
+  color: #a3a3a3 !important;
+  border-color: #262626 !important;
+}
+
+/* Profile Menu Divider & Top-Nav Scroll Arrows Dark Mode */
+html[data-theme="dark"] .top-nav-profile-dropdown .pd-menu-divider,
+html[data-theme="dark"] .top-nav-profile-dropdown hr,
+html[data-theme="dark"] [class*="menu-divider"] {
+  background: #262626 !important;
+  border-color: #262626 !important;
+}
+
+html[data-theme="dark"] .top-nav-header .top-nav-arrow-btn {
+  background: #161616 !important;
+  border-color: #262626 !important;
+  color: #e5e5e5 !important;
+}
+
+html[data-theme="dark"] .top-nav-header .top-nav-arrow-btn:hover:not(:disabled) {
+  background: #54ae44 !important;
+  border-color: #54ae44 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .top-nav-header .top-nav-arrow-btn:disabled {
+  background: #111111 !important;
+  border-color: #222222 !important;
+  color: #737373 !important;
+  opacity: 0.45 !important;
+}
+
+html[data-theme="dark"] .top-nav-logo-badge {
+  background: #161616 !important;
+  border-color: #262626 !important;
+}
+
+/* Spacing below search bar in table toolbars */
+[class*="-controls"] [class*="-search"],
+[class*="-tabs-row"] [class*="-search"] {
+  margin-bottom: 10px;
+}
+
+/* Admin Left Sidebar Layout & Dark Mode */
+.dashboard-page .dashboard-main-container > * {
+  left: var(--admin-sidebar-width, 240px) !important;
+  right: 0 !important;
+  width: calc(100% - var(--admin-sidebar-width, 240px)) !important;
+  max-width: calc(100% - var(--admin-sidebar-width, 240px)) !important;
+  box-sizing: border-box !important;
+  transition: left 0.22s ease, width 0.22s ease, max-width 0.22s ease;
+}
+
+html[data-theme="dark"] .left-side-nav {
+  background: #0a0a0a !important;
+  border-right-color: #242424 !important;
+  box-shadow: 4px 0 18px rgba(0, 0, 0, 0.5) !important;
+}
+
+html[data-theme="dark"] .left-side-nav-item:not(.active) {
+  color: #d4d4d4 !important;
+}
+
+html[data-theme="dark"] .left-side-nav-item:not(.active):hover {
+  background: #1a1a1a !important;
+  color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .left-side-nav-user-meta strong {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .left-side-nav-user-meta small {
+  color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .top-nav-menu-btn {
+  background: #161616 !important;
+  border-color: #262626 !important;
+  color: #9ed994 !important;
+}
+
+html[data-theme="dark"] .bb-book-loader-wrap {
+  background: #000000 !important;
+}
+html[data-theme="dark"] .bb-loader-label {
+  color: #65c454 !important;
+}
