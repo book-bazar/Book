@@ -42,7 +42,24 @@ const extractFormFields = (bodyText = '') => {
   return { emailVal, nameVal, subjectVal, categoryVal, phoneVal };
 };
 
-const fetchSupportInboxEmails = async ({ limit = 40 } = {}) => {
+const DEFAULT_FORM_SENDER = 'notify@web3forms.com';
+
+const getAllowedFormSenders = () => {
+  const raw = String(process.env.IMAP_FORM_SENDER || DEFAULT_FORM_SENDER).trim();
+  return raw
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+};
+
+const isAllowedFormEmail = (fromAddress = '') => {
+  const normalized = String(fromAddress || '').trim().toLowerCase();
+  if (!normalized) return false;
+  const allowed = getAllowedFormSenders();
+  return allowed.some((sender) => normalized === sender);
+};
+
+const fetchSupportInboxEmails = async ({ limit = 100 } = {}) => {
   if (!isImapConfigured()) {
     return { configured: false, emails: [] };
   }
@@ -59,23 +76,33 @@ const fetchSupportInboxEmails = async ({ limit = 40 } = {}) => {
   });
 
   const mailbox = String(process.env.IMAP_MAILBOX || 'INBOX').trim() || 'INBOX';
+  const allowedSenders = getAllowedFormSenders();
   const emails = [];
 
   await client.connect();
   try {
     const lock = await client.getMailboxLock(mailbox);
     try {
-      const total = client.mailbox?.exists || 0;
-      if (total > 0) {
-        const startSeq = Math.max(1, total - limit + 1);
-        for await (const msg of client.fetch(`${startSeq}:*`, { source: true, uid: true, envelope: true })) {
+      let uids = [];
+      for (const sender of allowedSenders) {
+        const matched = await client.search({ from: sender }, { uid: true });
+        if (Array.isArray(matched) && matched.length) {
+          uids.push(...matched);
+        }
+      }
+      uids = [...new Set(uids)].sort((a, b) => a - b).slice(-limit);
+
+      if (uids.length > 0) {
+        for await (const msg of client.fetch(uids, { source: true, uid: true, envelope: true }, { uid: true })) {
           try {
             const parsed = await simpleParser(msg.source);
+            const fromAddr = parsed.from?.value?.[0];
+            if (!isAllowedFormEmail(fromAddr?.address)) continue;
+
             const rawText = (parsed.text && parsed.text.trim()) || stripHtml(parsed.html || '');
             const extracted = extractFormFields(rawText);
 
             const replyToAddr = parsed.replyTo?.value?.[0];
-            const fromAddr = parsed.from?.value?.[0];
             const senderEmail = (extracted.emailVal || replyToAddr?.address || fromAddr?.address || '').trim();
             const senderName = (extracted.nameVal || replyToAddr?.name || fromAddr?.name || senderEmail.split('@')[0] || 'Support Inquiry').trim();
             const subject = (extracted.subjectVal || parsed.subject || 'Support Form Submission').trim();
@@ -89,7 +116,7 @@ const fetchSupportInboxEmails = async ({ limit = 40 } = {}) => {
               senderName,
               senderEmail,
               phone: extracted.phoneVal || '',
-              category: extracted.categoryVal || 'Email Inquiry',
+              category: extracted.categoryVal || 'Web3Forms',
               subject: subject.slice(0, 160),
               message: rawText.slice(0, 4000) || subject,
               createdAt: (parsed.date ? new Date(parsed.date) : new Date()).toISOString(),
