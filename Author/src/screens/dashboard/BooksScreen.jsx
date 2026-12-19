@@ -1,6 +1,24 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Icon from '../../components/common/Icon'
 import { supabase } from '../../config/supabase'
+
+const ACTION_MENU_WIDTH = 140
+const ACTION_MENU_HEIGHT = 96
+const ACTION_MENU_GAP = 4
+const ACTION_MENU_MARGIN = 8
+
+function getActionMenuPosition(rect) {
+  const maxLeft = Math.max(ACTION_MENU_MARGIN, window.innerWidth - ACTION_MENU_WIDTH - ACTION_MENU_MARGIN)
+  const left = Math.min(maxLeft, Math.max(ACTION_MENU_MARGIN, rect.right - ACTION_MENU_WIDTH))
+  const spaceBelow = window.innerHeight - rect.bottom - ACTION_MENU_GAP - ACTION_MENU_MARGIN
+  const spaceAbove = rect.top - ACTION_MENU_GAP - ACTION_MENU_MARGIN
+  const openUpward = spaceBelow < ACTION_MENU_HEIGHT && spaceAbove >= ACTION_MENU_HEIGHT
+  const rawTop = openUpward ? rect.top - ACTION_MENU_GAP - ACTION_MENU_HEIGHT : rect.bottom + ACTION_MENU_GAP
+  const maxTop = Math.max(ACTION_MENU_MARGIN, window.innerHeight - ACTION_MENU_HEIGHT - ACTION_MENU_MARGIN)
+  const top = Math.min(maxTop, Math.max(ACTION_MENU_MARGIN, rawTop))
+  return { top, left }
+}
 
 const tabs = ['All', 'Published', 'Requested', 'Under Review']
 const statusColor = status => ({ Published: 'green', Requested: 'orange', 'Under Review': 'orange' }[status] || 'grey')
@@ -30,6 +48,9 @@ export default function BooksScreen({ author, onOpenBook }) {
   const [tab, setTab] = useState('All')
   const [query, setQuery] = useState('')
   const [openActionBookId, setOpenActionBookId] = useState(null)
+  const [actionMenuPos, setActionMenuPos] = useState({ top: 0, left: 0 })
+  const actionMenuRef = useRef(null)
+  const activeActionBtnRef = useRef(null)
   const [books, setBooks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -39,12 +60,31 @@ export default function BooksScreen({ author, onOpenBook }) {
   useEffect(() => {
     if (!openActionBookId) return undefined
     const handleOutside = (event) => {
-      if (!event.target.closest('.ad-books-action-cell')) {
+      if (
+        !actionMenuRef.current?.contains(event.target) &&
+        !activeActionBtnRef.current?.contains(event.target)
+      ) {
         setOpenActionBookId(null)
       }
     }
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setOpenActionBookId(null)
+      }
+    }
+    const handleViewportChange = () => {
+      setOpenActionBookId(null)
+    }
     document.addEventListener('mousedown', handleOutside)
-    return () => document.removeEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', handleViewportChange)
+    window.addEventListener('scroll', handleViewportChange, true)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleViewportChange)
+      window.removeEventListener('scroll', handleViewportChange, true)
+    }
   }, [openActionBookId])
 
   useEffect(() => {
@@ -97,7 +137,8 @@ export default function BooksScreen({ author, onOpenBook }) {
   const paginated = filtered.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize)
 
   const changeTab = status => { setTab(status); setCurrentPage(1); setOpenActionBookId(null) }
-  const changeQuery = event => { setQuery(event.target.value); setCurrentPage(1) }
+  const changeQuery = event => { setQuery(event.target.value); setCurrentPage(1); setOpenActionBookId(null) }
+  const openActionBook = openActionBookId ? paginated.find(book => book.id === openActionBookId) : null
 
   return (
     <div className="ad-page ad-books-page">
@@ -157,8 +198,17 @@ export default function BooksScreen({ author, onOpenBook }) {
                     type="button"
                     aria-label={`More actions for ${book.title}`}
                     aria-expanded={openActionBookId === book.id}
-                    aria-controls={`ad-book-actions-${book.id}`}
-                    onClick={() => setOpenActionBookId(currentId => currentId === book.id ? null : book.id)}
+                    aria-controls={openActionBookId === book.id ? `ad-book-actions-${book.id}` : undefined}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      if (openActionBookId === book.id) {
+                        setOpenActionBookId(null)
+                        return
+                      }
+                      activeActionBtnRef.current = event.currentTarget
+                      setActionMenuPos(getActionMenuPosition(event.currentTarget.getBoundingClientRect()))
+                      setOpenActionBookId(book.id)
+                    }}
                   >
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                       <circle cx="12" cy="5" r="1.7" />
@@ -166,38 +216,6 @@ export default function BooksScreen({ author, onOpenBook }) {
                       <circle cx="12" cy="19" r="1.7" />
                     </svg>
                   </button>
-                  {openActionBookId === book.id && (
-                    <div className="ad-books-action-menu" id={`ad-book-actions-${book.id}`} role="menu" aria-label={`Actions for ${book.title}`}>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setOpenActionBookId(null)
-                          onOpenBook?.(book.raw, 'view')
-                        }}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                        <span>View</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setOpenActionBookId(null)
-                          onOpenBook?.(book.raw, 'edit')
-                        }}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                        </svg>
-                        <span>Edit</span>
-                      </button>
-                    </div>
-                  )}
                 </td>
               </tr>
             )) : (
@@ -221,6 +239,46 @@ export default function BooksScreen({ author, onOpenBook }) {
           <button className="ad-books-page-button next" type="button" disabled={safeCurrentPage === totalPages} onClick={() => setCurrentPage(page => page + 1)}>Next ›</button>
         </div>
       </div>
+      {openActionBook && createPortal(
+        <div
+          ref={actionMenuRef}
+          className="ad-books-action-menu"
+          id={`ad-book-actions-${openActionBook.id}`}
+          role="menu"
+          aria-label={`Actions for ${openActionBook.title}`}
+          style={{ position: 'fixed', top: actionMenuPos.top, left: actionMenuPos.left, zIndex: 9999 }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpenActionBookId(null)
+              onOpenBook?.(openActionBook.raw, 'view')
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <span>View</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpenActionBookId(null)
+              onOpenBook?.(openActionBook.raw, 'edit')
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+            <span>Edit</span>
+          </button>
+        </div>,
+        document.body
+      )}
     </div>
   )
 }

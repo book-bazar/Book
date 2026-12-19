@@ -24,6 +24,19 @@ const genreOptions = [
 
 const formatOptions = ['.pdf', '.epub']
 const languageOptions = ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam']
+const editionPresetOptions = ['1', '2', '3', '4', '5']
+const editionOptions = [...editionPresetOptions, 'Custom']
+
+const resolveEditionFields = (rawEdition) => {
+  const normalized = rawEdition !== undefined && rawEdition !== null ? String(rawEdition).trim() : ''
+  if (!normalized) {
+    return { edition: '1', customEdition: '' }
+  }
+  if (editionPresetOptions.includes(normalized)) {
+    return { edition: normalized, customEdition: '' }
+  }
+  return { edition: 'Custom', customEdition: normalized }
+}
 
 const createUploadForm = (vendorName = '') => ({
   title: '',
@@ -37,7 +50,8 @@ const createUploadForm = (vendorName = '') => ({
   discount: '',
   appPrice: '',
   bookStock: '',
-  edition: '',
+  edition: '1',
+  customEdition: '',
   keywords: '',
   description: '',
   scheduledDate: '',
@@ -55,6 +69,7 @@ const mapBookToUploadForm = (book, vendorName = '') => {
   const bookFileName = book.files?.book?.originalName || book.files?.book?.path || ''
   const previewName = book.files?.preview?.originalName || book.files?.preview?.path || ''
   const copyrightsName = book.files?.copyrights?.originalName || book.files?.copyrights?.path || ''
+  const { edition, customEdition } = resolveEditionFields(book.edition)
 
   return {
     title: book.title || '',
@@ -70,7 +85,8 @@ const mapBookToUploadForm = (book, vendorName = '') => {
     bookStock: book.book_stock !== undefined && book.book_stock !== null && book.book_stock !== ''
       ? String(book.book_stock)
       : (book.stock !== undefined && book.stock !== null ? String(book.stock) : ''),
-    edition: book.edition || '',
+    edition,
+    customEdition,
     keywords: book.keywords || '',
     description: book.description || book.detailed_description || book.short_description || '',
     scheduledDate: book.scheduled_date || '',
@@ -1145,6 +1161,15 @@ export default function UploadPage({ vendor, context, onNavigateBack }) {
     if (feedback) setFeedback(null)
   }
 
+  const handleEditionChange = (val) => {
+    setForm((current) => ({
+      ...current,
+      edition: val,
+      customEdition: val === 'Custom' ? current.customEdition : '',
+    }))
+    if (feedback) setFeedback(null)
+  }
+
   const handlePriceChange = (e) => {
     const val = e.target.value
     const numPrice = Number(val) || 0
@@ -1245,6 +1270,9 @@ export default function UploadPage({ vendor, context, onNavigateBack }) {
       const priceNum = Number(form.price || 0)
       const appPriceNum = form.appPrice !== '' ? Number(form.appPrice) : priceNum
       const stockNum = Number(form.bookStock || 0)
+      const editionValue = form.edition === 'Custom'
+        ? String(form.customEdition || '').trim()
+        : String(form.edition || '1').trim()
 
       const dbPayload = {
         title: String(form.title || '').trim(),
@@ -1258,7 +1286,7 @@ export default function UploadPage({ vendor, context, onNavigateBack }) {
         description: String(form.description || '').trim(),
         short_description: String(form.description || '').trim().slice(0, 200),
         detailed_description: String(form.description || '').trim(),
-        edition: String(form.edition || '').trim(),
+        edition: editionValue,
         publisher_name: vendor?.storeName || String(form.vendor || '').trim(),
         vendor: String(form.vendor || '').trim() || vendor?.storeName || '',
         price: priceNum,
@@ -1479,16 +1507,29 @@ export default function UploadPage({ vendor, context, onNavigateBack }) {
                 disabled={isView}
               />
 
-              <div className="upload-fs-notched-field">
-                <span className="upload-fs-notch-label">Edition</span>
-                <input
-                  type="text"
-                  className="upload-fs-input"
-                  placeholder="e.g. 1st Edition, Revised"
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <CustomSelect
+                  label="Edition"
                   value={form.edition}
-                  onChange={update('edition')}
+                  onChange={handleEditionChange}
+                  options={editionOptions}
                   disabled={isView}
                 />
+                {form.edition === 'Custom' && (
+                  <div className="upload-fs-notched-field">
+                    <span className="upload-fs-notch-label">Custom Edition</span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      className="upload-fs-input"
+                      placeholder="Enter edition number"
+                      value={form.customEdition}
+                      onChange={update('customEdition')}
+                      disabled={isView}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>

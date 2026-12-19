@@ -37,7 +37,7 @@ const HELP_SUPPORT_CSS = `
 
 .help-books-table {
   width: 100%;
-  min-width: 860px;
+  min-width: 680px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -45,16 +45,16 @@ const HELP_SUPPORT_CSS = `
 .help-books-table th,
 .help-books-table td {
   box-sizing: border-box;
-  padding: 0 12px;
+  padding: 0 10px;
 }
 
-.help-books-table .hs-col-sno { width: 64px; text-align: center; }
-.help-books-table .hs-col-customer { width: 190px; }
-.help-books-table .hs-col-email { width: 210px; }
-.help-books-table .hs-col-subject { width: 210px; }
-.help-books-table .hs-col-message { width: 240px; }
-.help-books-table .hs-col-date { width: 120px; }
-.help-books-table .hs-col-actions { width: 120px; text-align: center; }
+.help-books-table .hs-col-sno { width: 6%; text-align: center; }
+.help-books-table .hs-col-customer { width: 16%; }
+.help-books-table .hs-col-email { width: 18%; }
+.help-books-table .hs-col-subject { width: 17%; }
+.help-books-table .hs-col-message { width: 19%; }
+.help-books-table .hs-col-date { width: 11%; }
+.help-books-table .hs-col-actions { width: 13%; text-align: center; }
 
 .help-subject-btn {
   border: 0;
@@ -124,12 +124,37 @@ const HELP_SUPPORT_CSS = `
   white-space: nowrap;
 }
 
+.help-date-text {
+  color: #64748b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hs-banner {
+  margin: 0 32px 12px;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.hs-banner-error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.hs-banner-notice {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
 .hs-reply-row-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 32px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 1px solid #d4ebd0;
   border-radius: 8px;
   background: #f4faf3;
@@ -152,6 +177,19 @@ const HELP_SUPPORT_CSS = `
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+.hs-toolbar-right .books-search {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+
+.help-support-page .books-pg-btn:disabled {
+  color: #94a3b8;
+  opacity: 1;
 }
 
 .hs-sync-mail-btn {
@@ -463,8 +501,25 @@ html[data-theme="dark"] .help-subject-btn:hover {
 }
 
 html[data-theme="dark"] .help-email-text,
-html[data-theme="dark"] .help-message-preview {
+html[data-theme="dark"] .help-message-preview,
+html[data-theme="dark"] .help-date-text,
+html[data-theme="dark"] .hs-conversation-subtitle,
+html[data-theme="dark"] .hs-conversation-section-label,
+html[data-theme="dark"] .hs-customer-details span,
+html[data-theme="dark"] .hs-ticket-meta-item span {
   color: #a3a3a3 !important;
+}
+
+html[data-theme="dark"] .hs-banner-error {
+  background: rgba(185, 28, 28, 0.14) !important;
+  border-color: rgba(248, 113, 113, 0.35) !important;
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] .hs-banner-notice {
+  background: rgba(84, 174, 68, 0.14) !important;
+  border-color: rgba(126, 224, 110, 0.35) !important;
+  color: #86efac !important;
 }
 
 html[data-theme="dark"] .hs-sync-mail-btn,
@@ -472,6 +527,17 @@ html[data-theme="dark"] .hs-reply-row-btn {
   background: #161616 !important;
   border-color: #2a2a2a !important;
   color: #7ee06e !important;
+}
+
+html[data-theme="dark"] .help-support-page .books-stat-icon.total {
+  background: #1a1a1a !important;
+  color: #7ee06e !important;
+  border-color: #2a2a2a !important;
+}
+
+html[data-theme="dark"] .help-support-page .books-pg-btn:disabled {
+  color: #737373 !important;
+  opacity: 1 !important;
 }
 
 html[data-theme="dark"] .hs-sync-mail-btn:hover:not(:disabled),
@@ -876,6 +942,9 @@ export default function HelpSupportPage() {
           <label className="books-search">
             <Icon name="search" />
             <input
+              id="hs-search"
+              name="hs-search"
+              aria-label="Search support emails"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setCurrentPage(1) }}
               placeholder="Search sender, email, subject, message…"
@@ -885,18 +954,12 @@ export default function HelpSupportPage() {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          style={{ margin: '0 32px 12px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', borderRadius: 9, padding: '10px 12px', fontSize: 13 }}
-        >
+        <div role="alert" className="hs-banner hs-banner-error">
           {error}
         </div>
       )}
       {notice && (
-        <div
-          role="status"
-          style={{ margin: '0 32px 12px', border: '1px solid #bbf7d0', background: '#f0fdf4', color: '#166534', borderRadius: 9, padding: '10px 12px', fontSize: 13 }}
-        >
+        <div role="status" className="hs-banner hs-banner-notice">
           {notice}
         </div>
       )}
@@ -957,7 +1020,7 @@ export default function HelpSupportPage() {
                   <td className="hs-col-message">
                     <span className="help-message-preview" title={mail.message}>{mail.message || '—'}</span>
                   </td>
-                  <td className="hs-col-date" style={{ color: '#64748b', fontSize: 12 }}>
+                  <td className="hs-col-date help-date-text">
                     {mail.date}
                   </td>
                   <td className="hs-col-actions">
@@ -982,7 +1045,14 @@ export default function HelpSupportPage() {
         </span>
         <div className="books-pagination">
           <span className="books-page-size-label">Show</span>
-          <select className="books-page-size" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1) }}>
+          <select
+            id="hs-page-size"
+            name="hs-page-size"
+            aria-label="Entries per page"
+            className="books-page-size"
+            value={pageSize}
+            onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1) }}
+          >
             {[5, 10, 20].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           <span className="books-page-size-label">entries</span>

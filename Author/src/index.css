@@ -1053,10 +1053,8 @@ html[data-theme="dark"] .bb-legal-table td { color: #d4d4d4 !important; border-b
 }
 .ad-books-more-btn svg { width: 16px; height: 16px; }
 .ad-books-action-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  right: 8px;
+  position: fixed;
+  z-index: 9999;
   display: flex;
   flex-direction: column;
   gap: 2px;
