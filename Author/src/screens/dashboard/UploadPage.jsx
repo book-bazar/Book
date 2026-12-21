@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import LegalPoliciesModal from '../../components/common/LegalPoliciesModal'
 import { supabase } from '../../config/supabase'
+import { API_BASE_URL } from '../../config/api'
 
 const genreOptions = [
   'Fiction',
@@ -95,18 +96,57 @@ const mapBookToUploadForm = (book, authorName = '', vendorName = FIXED_VENDOR_NA
 
 const getUploadFileName = (file) => file?.name || file?.originalName || file?.filename || ''
 
-const uploadStorageAsset = async (bucket, pathPrefix, file, isPublic = true) => {
-  const safeName = String(file.name || 'file').replace(/[^a-zA-Z0-9._-]/g, '_')
-  const filePath = `${pathPrefix}/${Date.now()}-${safeName}`
-  const { error: uploadError } = await supabase.storage
-    .from(bucket)
-    .upload(filePath, file, { upsert: true, contentType: file.type || undefined })
-  if (uploadError) throw new Error(uploadError.message || `Failed to upload ${safeName}.`)
-  if (isPublic) {
-    const { data } = supabase.storage.from(bucket).getPublicUrl(filePath)
-    return data?.publicUrl || filePath
+const getUploadApiBases = () => {
+  const bases = [API_BASE_URL]
+  if (
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    !String(API_BASE_URL).includes('localhost:5004')
+  ) {
+    bases.push('http://localhost:5004/api')
   }
-  return filePath
+  return bases
+}
+
+const uploadStorageAsset = async (bucket, pathPrefix, file, isPublic = true) => {
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token || localStorage.getItem('authorToken') || ''
+  if (!token) {
+    throw new Error('Your session has expired. Please sign in again.')
+  }
+
+  const bases = getUploadApiBases()
+  let lastError = ''
+  for (let i = 0; i < bases.length; i += 1) {
+    const base = String(bases[i]).replace(/\/+$/, '')
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('bucket', bucket)
+    formData.append('folder', pathPrefix)
+    formData.append('isPublic', isPublic ? 'true' : 'false')
+    try {
+      const response = await fetch(`${base}/books/upload-asset`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (response.status === 404 && i < bases.length - 1) {
+        lastError = payload?.message || 'Upload route not found'
+        continue
+      }
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || `Failed to upload ${file.name}.`)
+      }
+      return isPublic ? (payload.data?.url || payload.data?.path) : payload.data?.path
+    } catch (err) {
+      lastError = err?.message || `Failed to upload ${file.name}.`
+      if (i === bases.length - 1) {
+        throw new Error(lastError)
+      }
+    }
+  }
+  throw new Error(lastError || `Failed to upload ${file.name}.`)
 }
 
 // ── Searchable Combobox Component ──

@@ -187,9 +187,14 @@ const HELP_SUPPORT_CSS = `
   box-sizing: border-box;
 }
 
-.help-support-page .books-pg-btn:disabled {
+.help-support-page .books-pg-btn:not(.books-pg-next):disabled {
   color: #94a3b8;
   opacity: 1;
+}
+
+.help-support-page .books-pg-btn.books-pg-next:disabled {
+  color: #ffffff;
+  opacity: 0.55;
 }
 
 .hs-sync-mail-btn {
@@ -535,9 +540,14 @@ html[data-theme="dark"] .help-support-page .books-stat-icon.total {
   border-color: #2a2a2a !important;
 }
 
-html[data-theme="dark"] .help-support-page .books-pg-btn:disabled {
+html[data-theme="dark"] .help-support-page .books-pg-btn:not(.books-pg-next):disabled {
   color: #737373 !important;
   opacity: 1 !important;
+}
+
+html[data-theme="dark"] .help-support-page .books-pg-btn.books-pg-next:disabled {
+  color: #ffffff !important;
+  opacity: 0.55 !important;
 }
 
 html[data-theme="dark"] .hs-sync-mail-btn:hover:not(:disabled),

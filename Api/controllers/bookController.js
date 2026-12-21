@@ -935,6 +935,69 @@ const batchUpdateBookStatus = async (req, res) => {
   }
 };
 
+const ALLOWED_UPLOAD_BUCKETS = new Set(['book-covers', 'book-backcovers', 'book-pdfs']);
+
+const sanitizeAssetSegment = (value = '') =>
+  String(value || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '') || 'file';
+
+const uploadBookAssetHandler = async (req, res) => {
+  try {
+    const file = req.file;
+    if (!file) {
+      return sendError(res, 400, 'A file is required');
+    }
+
+    const bucket = String(req.body?.bucket || '').trim();
+    if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) {
+      return sendError(res, 400, `Unsupported storage bucket: ${bucket || 'missing'}`);
+    }
+
+    const rawFolder = String(req.body?.folder || 'uploads').trim();
+    const folder = rawFolder
+      .split('/')
+      .map((seg) => seg.trim())
+      .filter((seg) => seg && seg !== '.' && seg !== '..')
+      .map(sanitizeAssetSegment)
+      .join('/') || 'uploads';
+
+    const safeName = sanitizeAssetSegment(file.originalname || 'file');
+    const storagePath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+
+    const supabase = getSupabaseAdmin();
+    const { error: uploadError } = await supabase.storage
+      .from(bucket)
+      .upload(storagePath, file.buffer, {
+        upsert: false,
+        contentType: file.mimetype || undefined,
+      });
+
+    if (uploadError) {
+      return sendError(res, 500, uploadError.message || 'Failed to upload file');
+    }
+
+    const isPublic = bucket !== 'book-pdfs' || String(req.body?.isPublic || '').toLowerCase() === 'true';
+    const url = isPublic
+      ? supabase.storage.from(bucket).getPublicUrl(storagePath)?.data?.publicUrl || storagePath
+      : storagePath;
+
+    return sendSuccess(res, 200, 'File uploaded successfully', {
+      bucket,
+      path: storagePath,
+      url,
+      originalName: file.originalname || safeName,
+      name: file.originalname || safeName,
+      size: file.size || 0,
+      type: file.mimetype || '',
+    });
+  } catch (error) {
+    return sendError(res, 500, error.message || 'Failed to upload file');
+  }
+};
+
 module.exports = {
   books,
   getBooks,
@@ -950,4 +1013,5 @@ module.exports = {
   updateBookStatus,
   batchUpdateBookStatus,
   recordBookView,
+  uploadBookAssetHandler,
 };
