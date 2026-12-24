@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { getSupabaseAdmin } = require('../config/supabase');
 const { sendError, sendSuccess } = require('../utils/response');
-const { sendSupportReplyEmail } = require('../services/emailService');
+const { sendSupportReplyEmail, sendCustomerSupportFormEmail } = require('../services/emailService');
 const { fetchSupportInboxEmails } = require('../services/supportMailService');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -761,6 +761,37 @@ const sendSupportMailReplyDirect = async (req, res) => {
   }
 };
 
+const submitCustomerSupportForm = async (req, res) => {
+  try {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const source = typeof req.body?.source === 'string' && req.body.source.trim()
+      ? req.body.source.trim()
+      : 'Customer App';
+
+    if (!name || !email || !phone || !message) {
+      return sendError(res, 400, 'Please fill in all fields.');
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return sendError(res, 400, 'Please enter a valid email address.');
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      return sendError(res, 400, 'Please enter a valid 10-digit mobile number.');
+    }
+    if (message.length > 4000) {
+      return sendError(res, 400, 'Message must be 4000 characters or fewer.');
+    }
+
+    await sendCustomerSupportFormEmail({ name, email, phone, message, source });
+    return sendSuccess(res, 200, 'Your support request has been sent successfully!');
+  } catch (error) {
+    console.error('[SupportTicketController] Failed to submit customer support form.', error);
+    return sendError(res, 500, error?.message || 'Unable to send your request. Please try again.');
+  }
+};
+
 module.exports = {
   createSupportTicket,
   deleteAdminSupportTicket,
@@ -773,6 +804,7 @@ module.exports = {
   sendAdminSupportTicketMessage,
   sendCustomerSupportTicketMessage,
   sendSupportMailReplyDirect,
+  submitCustomerSupportForm,
   syncSupportMailInbox,
   updateAdminSupportTicket,
 };

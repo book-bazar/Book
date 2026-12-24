@@ -12,11 +12,21 @@ const parseSender = (rawFrom) => {
   return { name: 'BookBazar', email: value };
 };
 
-const sendViaBrevoApi = async ({ to, subject, text, html }) => {
+const sendViaBrevoApi = async ({ to, subject, text, html, replyTo }) => {
   const apiKey = String(process.env.BREVO_API_KEY || '').trim();
   if (!apiKey) return false;
 
   const sender = parseSender(process.env.SMTP_FROM || 'BookBazar <dev@bookbazar.in>');
+  const body = {
+    sender,
+    to: [{ email: to }],
+    subject,
+    textContent: text,
+    htmlContent: html,
+  };
+  if (replyTo) {
+    body.replyTo = typeof replyTo === 'string' ? { email: replyTo } : replyTo;
+  }
   const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
@@ -24,13 +34,7 @@ const sendViaBrevoApi = async ({ to, subject, text, html }) => {
       'content-type': 'application/json',
       'api-key': apiKey,
     },
-    body: JSON.stringify({
-      sender,
-      to: [{ email: to }],
-      subject,
-      textContent: text,
-      htmlContent: html,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -405,4 +409,71 @@ const sendSupportReplyEmail = async ({ to, customerName, ticketId, subject, repl
   return { sent: true, via: 'smtp' };
 };
 
-module.exports = { sendEmailOtp, sendApplicationApprovedEmail, sendSupportReplyEmail };
+const sendCustomerSupportFormEmail = async ({ name, email, phone, message, source = 'Customer App' }) => {
+  const supportInbox = String(process.env.IMAP_USER || 'dev@bookbazar.in').trim();
+  const subject = `BookBazar ${source} - Help & Support`;
+  const cleanName = String(name || '').trim();
+  const cleanEmail = String(email || '').trim();
+  const cleanPhone = String(phone || '').trim();
+  const cleanMessage = String(message || '').trim();
+
+  const text = [
+    `Name: ${cleanName}`,
+    `Email: ${cleanEmail}`,
+    `Phone: ${cleanPhone}`,
+    `Source: ${source}`,
+    '',
+    `Message:`,
+    cleanMessage,
+  ].join('\n');
+
+  const html = `
+    <div style="margin:0;background:#f5f7f2;padding:24px 16px;font-family:Arial,sans-serif;color:#263128">
+      <div style="max-width:560px;margin:auto;background:#ffffff;border:1px solid #e2ebe0;border-radius:12px;overflow:hidden">
+        <div style="background:#54ae44;padding:18px 24px;color:#ffffff">
+          <div style="font-size:18px;font-weight:700">${escapeHtml(subject)}</div>
+        </div>
+        <div style="padding:24px;font-size:14px;line-height:1.6">
+          <p style="margin:0 0 8px"><strong>Name:</strong> ${escapeHtml(cleanName)}</p>
+          <p style="margin:0 0 8px"><strong>Email:</strong> ${escapeHtml(cleanEmail)}</p>
+          <p style="margin:0 0 8px"><strong>Phone:</strong> ${escapeHtml(cleanPhone)}</p>
+          <p style="margin:0 0 12px"><strong>Source:</strong> ${escapeHtml(source)}</p>
+          <div style="padding:14px 16px;background:#f7faf6;border-left:3px solid #54ae44;border-radius:6px;white-space:pre-line">${escapeHtml(cleanMessage)}</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (process.env.BREVO_API_KEY) {
+    await sendViaBrevoApi({
+      to: supportInbox,
+      subject,
+      text,
+      html,
+      replyTo: { email: cleanEmail, name: cleanName },
+    });
+    return { sent: true, via: 'brevo' };
+  }
+
+  const transporter = createTransporter();
+  if (!transporter) {
+    throw new Error('Email service is not configured on the server');
+  }
+
+  await transporter.sendMail({
+    from: process.env.SMTP_FROM,
+    to: supportInbox,
+    replyTo: cleanEmail,
+    subject,
+    text,
+    html,
+  });
+  return { sent: true, via: 'smtp' };
+};
+
+module.exports = {
+  sendEmailOtp,
+  sendApplicationApprovedEmail,
+  sendSupportReplyEmail,
+  sendCustomerSupportFormEmail,
+};

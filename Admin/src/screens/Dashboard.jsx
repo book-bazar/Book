@@ -24,13 +24,13 @@ export default function Dashboard({ onLogout }) {
   })
   const [settingsInitialTab, setSettingsInitialTab] = useState('general')
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1024 : false))
-  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true))
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
     const onResize = () => {
       const mobile = window.innerWidth < 1024
       setIsMobile(mobile)
-      if (!mobile) setSidebarOpen(true)
+      if (mobile) setSidebarOpen(false)
     }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)

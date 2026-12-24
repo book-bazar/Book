@@ -13,9 +13,12 @@ const {
   getCustomerSupportTickets,
   getCustomerSupportTicketMessages,
   sendCustomerSupportTicketMessage,
+  submitCustomerSupportForm,
 } = require('../controllers/supportTicketController');
 
 const router = express.Router();
+
+router.post('/support-form', submitCustomerSupportForm);
 
 router.post('/support-tickets', protect, authorize('customer'), createSupportTicket);
 router.get('/support-tickets', protect, authorize('customer'), getCustomerSupportTickets);

@@ -52,11 +52,16 @@ const getAllowedFormSenders = () => {
     .filter(Boolean);
 };
 
-const isAllowedFormEmail = (fromAddress = '') => {
-  const normalized = String(fromAddress || '').trim().toLowerCase();
-  if (!normalized) return false;
+const DEFAULT_FORM_SUBJECT = 'BookBazar Customer App - Help & Support';
+
+const isAllowedFormEmail = (fromAddress = '', subject = '') => {
+  const normalizedFrom = String(fromAddress || '').trim().toLowerCase();
+  const normalizedSubject = String(subject || '').trim().toLowerCase();
   const allowed = getAllowedFormSenders();
-  return allowed.some((sender) => normalized === sender);
+  if (normalizedFrom && allowed.some((sender) => normalizedFrom === sender)) {
+    return true;
+  }
+  return normalizedSubject.includes('bookbazar customer app - help & support');
 };
 
 const fetchSupportInboxEmails = async ({ limit = 100 } = {}) => {
@@ -90,6 +95,10 @@ const fetchSupportInboxEmails = async ({ limit = 100 } = {}) => {
           uids.push(...matched);
         }
       }
+      const appMatched = await client.search({ subject: DEFAULT_FORM_SUBJECT }, { uid: true });
+      if (Array.isArray(appMatched) && appMatched.length) {
+        uids.push(...appMatched);
+      }
       uids = [...new Set(uids)].sort((a, b) => a - b).slice(-limit);
 
       if (uids.length > 0) {
@@ -97,7 +106,7 @@ const fetchSupportInboxEmails = async ({ limit = 100 } = {}) => {
           try {
             const parsed = await simpleParser(msg.source);
             const fromAddr = parsed.from?.value?.[0];
-            if (!isAllowedFormEmail(fromAddr?.address)) continue;
+            if (!isAllowedFormEmail(fromAddr?.address, parsed.subject)) continue;
 
             const rawText = (parsed.text && parsed.text.trim()) || stripHtml(parsed.html || '');
             const extracted = extractFormFields(rawText);
