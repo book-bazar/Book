@@ -27,12 +27,17 @@ const languageOptions = ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam']
 const presetEditionOptions = ['1', '2', '3', '4', '5']
 const editionOptions = [...presetEditionOptions, 'Custom']
 
-const FIXED_VENDOR_NAME = 'BookBazar'
+const DEFAULT_VENDOR_NAME = 'BookBazar'
 
-const createUploadForm = (authorName = '', vendorName = FIXED_VENDOR_NAME) => ({
+const resolveAuthorVendorName = (author) => {
+  const rawName = String(author?.publisherName || author?.publisher_name || '').trim()
+  return rawName || DEFAULT_VENDOR_NAME
+}
+
+const createUploadForm = (authorName = '', vendorName = DEFAULT_VENDOR_NAME) => ({
   title: '',
   isbn: '',
-  vendor: vendorName || FIXED_VENDOR_NAME,
+  vendor: vendorName || DEFAULT_VENDOR_NAME,
   author: authorName,
   category: '',
   format: '',
@@ -54,7 +59,7 @@ const createUploadForm = (authorName = '', vendorName = FIXED_VENDOR_NAME) => ({
   existingCopyrights: ''
 })
 
-const mapBookToUploadForm = (book, authorName = '', vendorName = FIXED_VENDOR_NAME) => {
+const mapBookToUploadForm = (book, authorName = '', vendorName = DEFAULT_VENDOR_NAME) => {
   if (!book) return createUploadForm(authorName, vendorName)
   const coverUrl = book.image || book.files?.cover?.url || book.files?.cover || ''
   const bookFileName = book.files?.book?.originalName || book.files?.book?.path || (typeof book.files?.book === 'string' ? book.files.book : '')
@@ -66,10 +71,15 @@ const mapBookToUploadForm = (book, authorName = '', vendorName = FIXED_VENDOR_NA
   const edition = !rawEdition ? '1' : isPresetEdition ? rawEdition : 'Custom'
   const customEdition = edition === 'Custom' ? rawEdition : ''
 
+  const bookVendorName = String(book.vendor || book.publisher_name || book.publisherName || '').trim()
+  const resolvedVendor = (bookVendorName && bookVendorName.toLowerCase() !== 'bookbazar')
+    ? bookVendorName
+    : (vendorName || bookVendorName || DEFAULT_VENDOR_NAME)
+
   return {
     title: book.title || '',
     isbn: book.isbn || '',
-    vendor: book.vendor || vendorName || FIXED_VENDOR_NAME,
+    vendor: resolvedVendor,
     author: book.author || authorName || '',
     category: book.category || '',
     format: book.format || '',
@@ -876,28 +886,97 @@ const generateAuthorBookId = async (authorCode) => {
 
 export default function UploadPage({ author, context, onNavigateBack }) {
   const authorDisplayName = String(author?.name || author?.penName || '').trim()
+  const authorVendorName = resolveAuthorVendorName(author)
+  const [resolvedVendorName, setResolvedVendorName] = useState(authorVendorName)
   const rawAuthorCode = String(author?.authorId || author?.author_id || '').trim()
   const legacyAuthorMatch = rawAuthorCode.match(/^BB-A0*(\d+)$/i)
   const authorCode = legacyAuthorMatch ? `BBA${legacyAuthorMatch[1]}` : rawAuthorCode
   const [mode, setMode] = useState(context?.mode || 'create')
   const [currentBook, setCurrentBook] = useState(context?.book || null)
-  const [form, setForm] = useState(() => mapBookToUploadForm(context?.book, authorDisplayName, FIXED_VENDOR_NAME))
+  const [form, setForm] = useState(() => mapBookToUploadForm(context?.book, authorDisplayName, authorVendorName))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
   const [legalPolicy, setLegalPolicy] = useState(null)
 
   useEffect(() => {
+    let active = true
+    const syncVendorName = async () => {
+      let nextVendor = String(author?.publisherName || author?.publisher_name || '').trim()
+      let vendorId = String(author?.publisherVendorId || author?.publisher_vendor_id || '').trim()
+
+      const shouldRefreshAuthor = Boolean(author?.id || author?._id || author?.auth_user_id || author?.email) && (
+        !nextVendor || nextVendor.toLowerCase() === 'bookbazar'
+      )
+
+      if (shouldRefreshAuthor) {
+        let authorRow = null
+        if (author?.id || author?._id) {
+          const { data } = await supabase
+            .from('authors')
+            .select('publisher_name, publisher_vendor_id, publisher_type')
+            .eq('id', author.id || author._id)
+            .maybeSingle()
+          authorRow = data
+        } else if (author?.auth_user_id || author?.authUserId) {
+          const { data } = await supabase
+            .from('authors')
+            .select('publisher_name, publisher_vendor_id, publisher_type')
+            .eq('auth_user_id', author.auth_user_id || author.authUserId)
+            .maybeSingle()
+          authorRow = data
+        } else if (author?.email) {
+          const { data } = await supabase
+            .from('authors')
+            .select('publisher_name, publisher_vendor_id, publisher_type')
+            .ilike('email', String(author.email).trim())
+            .maybeSingle()
+          authorRow = data
+        }
+        if (authorRow) {
+          nextVendor = String(authorRow.publisher_name || nextVendor || '').trim()
+          vendorId = String(authorRow.publisher_vendor_id || vendorId || '').trim()
+        }
+      }
+
+      if (vendorId && (!nextVendor || nextVendor.toLowerCase() === 'bookbazar')) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(vendorId)
+        const { data: vendorRow } = isUuid
+          ? await supabase.from('vendors').select('store_name, owner_name').eq('id', vendorId).maybeSingle()
+          : await supabase.from('vendors').select('store_name, owner_name').eq('vendor_id', vendorId).maybeSingle()
+        const storeName = String(vendorRow?.store_name || vendorRow?.owner_name || '').trim()
+        if (storeName) nextVendor = storeName
+      }
+
+      const finalVendor = nextVendor || DEFAULT_VENDOR_NAME
+      if (!active) return
+      setResolvedVendorName(finalVendor)
+      setForm((current) => {
+        const currentVendor = String(current.vendor || '').trim()
+        if (!currentVendor || currentVendor.toLowerCase() === 'bookbazar' || currentVendor !== finalVendor) {
+          return context?.book && currentVendor && currentVendor.toLowerCase() !== 'bookbazar'
+            ? current
+            : { ...current, vendor: finalVendor }
+        }
+        return current
+      })
+    }
+
+    syncVendorName()
+    return () => { active = false }
+  }, [author?.id, author?._id, author?.auth_user_id, author?.authUserId, author?.email, author?.publisherName, author?.publisher_name, author?.publisherVendorId, author?.publisher_vendor_id, context?.book])
+
+  useEffect(() => {
     if (context?.book) {
       setCurrentBook(context.book)
       setMode(context.mode || 'view')
-      setForm(mapBookToUploadForm(context.book, authorDisplayName, FIXED_VENDOR_NAME))
+      setForm(mapBookToUploadForm(context.book, authorDisplayName, resolvedVendorName))
       setFeedback(null)
     } else {
       setCurrentBook(null)
       setMode('create')
-      setForm(createUploadForm(authorDisplayName, FIXED_VENDOR_NAME))
+      setForm(createUploadForm(authorDisplayName, resolvedVendorName))
     }
-  }, [context?.book?.id, context?.mode, authorDisplayName])
+  }, [context?.book?.id, context?.mode, authorDisplayName, resolvedVendorName])
 
   const isView = mode === 'view'
   const isEdit = mode === 'edit'
@@ -1026,6 +1105,7 @@ export default function UploadPage({ author, context, onNavigateBack }) {
         ? String(form.customEdition || '').trim()
         : String(form.edition || '1').trim()
       const baseFiles = (currentBook?.files && typeof currentBook.files === 'object') ? { ...currentBook.files } : {}
+      const submitVendorName = String(form.vendor || resolvedVendorName || DEFAULT_VENDOR_NAME).trim()
       const bookPayload = {
         title: form.title.trim(),
         author: (authorDisplayName || form.author || '').trim(),
@@ -1037,11 +1117,11 @@ export default function UploadPage({ author, context, onNavigateBack }) {
         format: form.format,
         description: form.description.trim(),
         edition: finalEdition,
-        publisher_name: FIXED_VENDOR_NAME,
+        publisher_name: submitVendorName,
         price: Number(form.price || 0),
         app_price: Number(form.appPrice || form.price || 0),
         discount: String(form.discount || ''),
-        vendor: FIXED_VENDOR_NAME,
+        vendor: submitVendorName,
         scheduled_at: scheduledAt,
         scheduled_date: String(form.scheduledDate || ''),
         scheduled_time: String(form.scheduledTime || ''),
@@ -1073,7 +1153,7 @@ export default function UploadPage({ author, context, onNavigateBack }) {
         setFeedback({ type: 'success', message: `Book "${form.title}" updated successfully!` })
         if (updatedBook) {
           setCurrentBook(updatedBook)
-          setForm(mapBookToUploadForm(updatedBook, authorDisplayName, FIXED_VENDOR_NAME))
+          setForm(mapBookToUploadForm(updatedBook, authorDisplayName, submitVendorName))
         }
         setMode('view')
       } else {
@@ -1095,7 +1175,7 @@ export default function UploadPage({ author, context, onNavigateBack }) {
             ? `Book "${form.title}" uploaded and scheduled for release on ${form.scheduledDate}!`
             : `Book "${form.title}" published successfully to the BookBazar catalog!`
         })
-        setForm(createUploadForm(authorDisplayName, FIXED_VENDOR_NAME))
+        setForm(createUploadForm(authorDisplayName, resolvedVendorName))
       }
     } catch (uploadErr) {
       setFeedback({ type: 'error', message: uploadErr?.message || 'Failed to upload book. Please try again.' })

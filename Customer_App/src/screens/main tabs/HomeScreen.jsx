@@ -27,7 +27,7 @@ import { useCart } from '../../context/CartContext';
 import { SubscriptionModal } from '../subscription/SubscriptionScreen';
 import { NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getCurrentUser, getDiscountBanners, getDiscountDetails, getBooks, getCustomerSubscription, updateCustomerSubscriptionBooks } from '../../services/api';
+import { getCurrentUser, getDiscountBanners, getDiscountDetails, getBooks, getPublishers, getAuthors, getCustomerSubscription, updateCustomerSubscriptionBooks } from '../../services/api';
 import {
   getReadingProgressSnapshot,
   loadReadingProgress,
@@ -44,7 +44,7 @@ const DISCOUNT_BANNER_PALETTES = [
   { start: '#1D4ED8', end: '#2563EB' },
 ];
 
-// Sample assets
+// Fallback book covers (used when backend image is unavailable)
 const bookCover1 = require('../../../assets/Books/Book1.jpg');
 const bookCover2 = require('../../../assets/Books/Book2.jpg');
 const bookCover3 = require('../../../assets/Books/Book3.jpg');
@@ -52,26 +52,22 @@ const bookCover4 = require('../../../assets/Books/Book4.jpg');
 const bookCover5 = require('../../../assets/Books/Book5.jpg');
 const bookCover6 = require('../../../assets/Books/Book6.jpg');
 
-const author1 = require('../../../assets/Authors/Person1.jpg');
-const author2 = require('../../../assets/Authors/Person2.jpg');
-const author3 = require('../../../assets/Authors/Person3.jpg');
-const author4 = require('../../../assets/Authors/Person4.jpg');
-const author5 = require('../../../assets/Authors/Person5.jpg');
-
-const vendor1 = require('../../../assets/Vendors/Vendor1.jpg');
-const vendor2 = require('../../../assets/Vendors/Vendor2.jpg');
-const vendor3 = require('../../../assets/Vendors/Vendor3.jpg');
-const vendor4 = require('../../../assets/Vendors/Vendor4.jpg');
-const vendor5 = require('../../../assets/Vendors/Vendor5.jpg');
-const vendor6 = require('../../../assets/Vendors/Vendor6.jpg');
-const vendor7 = require('../../../assets/Vendors/Vendor7.jpg');
-const vendor8 = require('../../../assets/Vendors/Vendor8.jpg');
-const vendor9 = require('../../../assets/Vendors/Vendor9.jpg');
-
-
-
-// Fallback book covers (used when backend image is unavailable)
 const fallbackCovers = [bookCover1, bookCover2, bookCover3, bookCover4, bookCover5, bookCover6, bookCover1, bookCover2, bookCover3, bookCover4, bookCover5, bookCover6];
+
+const getInitials = (name = '') => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
+const getRemoteImageUri = (item) => {
+  const raw = item?.image || item?.profilePhoto || item?.logoUrl || item?.avatarUrl || item?.photoUrl || '';
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw.trim();
+  }
+  return '';
+};
 
 const resolveBookImage = (book, index = 0) => {
   if (book?.image && typeof book.image === 'number') {
@@ -132,81 +128,8 @@ const bookMatchesLanguage = (book, language) => {
   return selectedLanguageAliases.includes(bookLanguage);
 };
 
-const vendorsList = [
-  { id: '1', name: 'Wattpad', image: vendor1, rating: '4.9' },
-  { id: '2', name: 'Kuromi', image: vendor2, rating: '4.7' },
-  { id: '3', name: 'Crane & Co', image: vendor3, rating: '4.8' },
-  { id: '4', name: 'GooDay', image: vendor4, rating: '4.6' },
-  { id: '5', name: 'Warehouse', image: vendor5, rating: '4.8' },
-  { id: '6', name: 'Peppa Pig', image: vendor6, rating: '4.5' },
-  { id: '7', name: 'Jstor', image: vendor7, rating: '4.9' },
-  { id: '8', name: 'Peloton', image: vendor8, rating: '4.7' },
-  { id: '9', name: 'Haymarket', image: vendor9, rating: '4.9' },
-];
-
-const authorsList = [
-  { id: '1', name: 'Elena Gilbert', image: author1 },
-  { id: '2', name: 'Marcus Thorne', image: author2 },
-  { id: '3', name: 'Sarah J. Maas', image: author3 },
-  { id: '4', name: 'David Baldacci', image: author4 },
-  { id: '5', name: 'Harper Lee', image: author5 },
-  { id: '6', name: 'J. K. Rowling', image: author1 },
-  { id: '7', name: 'G. R. Martin', image: author2 },
-];
-
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH - 40;
-
-const bannerSlidesList = [
-  {
-    id: '1',
-    badge: '🔥 25% OFF SPECIAL',
-    title: "Get 25% Discount\non this week's favorite!",
-    buttonText: 'Order Now',
-    image: require('../../../assets/Books/Book10.jpg'),
-    bgColor: '#059669',
-    decoColor: '#10B981',
-    targetBook: {
-      id: '1',
-      title: 'Atomic Habits',
-      author: 'James Clear',
-      price: '₹14.25',
-      image: require('../../../assets/Books/Book10.jpg'),
-    },
-  },
-  {
-    id: '2',
-    badge: '🎁 SPECIAL DEAL',
-    title: 'Buy 2 Get 1 Free\non Academic Collection!',
-    buttonText: 'Explore Now',
-    image: require('../../../assets/Books/Book2.jpg'),
-    bgColor: '#4F46E5',
-    decoColor: '#6366F1',
-    targetBook: {
-      id: '2',
-      title: 'The Great Gatsby',
-      author: 'F. Scott Fitzgerald',
-      price: '₹12.50',
-      image: require('../../../assets/Books/Book2.jpg'),
-    },
-  },
-  {
-    id: '3',
-    badge: '⚡ FLASH SALE 50% OFF',
-    title: 'Up to 50% Off\non Top Bestsellers Today!',
-    buttonText: 'Shop Sale',
-    image: require('../../../assets/Books/Book3.jpg'),
-    bgColor: '#E11D48',
-    decoColor: '#F43F5E',
-    targetBook: {
-      id: '3',
-      title: 'Creative Minds',
-      author: 'David Vance',
-      price: '₹11.00',
-      image: require('../../../assets/Books/Book3.jpg'),
-    },
-  },
-];
 
 const resolveBannerImage = (img) => {
   if (!img) return bookCover1;
@@ -222,33 +145,6 @@ const resolveBannerImage = (img) => {
   }
   return img;
 };
-
-const notificationsList = [
-  {
-    id: '1',
-    icon: '🏷️',
-    title: '25% Discount Offer!',
-    desc: "Get 25% off on this week's favorite books now.",
-    time: '2 mins ago',
-    unread: true,
-  },
-  {
-    id: '2',
-    icon: '✍️',
-    title: 'New Author Featured',
-    desc: 'Explore new titles and bio by Tess Gunty.',
-    time: '1 hour ago',
-    unread: true,
-  },
-  {
-    id: '3',
-    icon: '📦',
-    title: 'Order Shipped',
-    desc: 'Your book order #BK-8492 is on its way!',
-    time: 'Yesterday',
-    unread: false,
-  },
-];
 
 const MiniCartIcon = () => (
   <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
@@ -272,10 +168,14 @@ const HomeScreen = ({ navigation, route }) => {
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('All');
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(Boolean(route.params?.showSubscription));
-  const [notifications, setNotifications] = useState(notificationsList);
+  const [notifications, setNotifications] = useState([]);
   const [activeNewArrivalIndex, setActiveNewArrivalIndex] = useState(0);
   const [bannerSlides, setBannerSlides] = useState([]);
   const [allBooks, setAllBooks] = useState([]);
+  const [publishers, setPublishers] = useState([]);
+  const [publishersLoading, setPublishersLoading] = useState(true);
+  const [authors, setAuthors] = useState([]);
+  const [authorsLoading, setAuthorsLoading] = useState(true);
   const readingProgressByBook = useSyncExternalStore(
     subscribeReadingProgress,
     getReadingProgressSnapshot,
@@ -402,7 +302,7 @@ const HomeScreen = ({ navigation, route }) => {
       const bannerData = normalizeBannerData(response?.data || response);
       setBannerSlides(bannerData);
     } catch (err) {
-      setBannerSlides(bannerSlidesList);
+      setBannerSlides([]);
     }
   }, []);
 
@@ -433,6 +333,22 @@ const HomeScreen = ({ navigation, route }) => {
       setAllBooks([]);
     } finally {
       setBooksLoading(false);
+    }
+  }, []);
+
+  const fetchPublishersAndAuthors = useCallback(async () => {
+    setPublishersLoading(true);
+    setAuthorsLoading(true);
+    try {
+      const [publishersRes, authorsRes] = await Promise.all([
+        getPublishers().catch(() => ({ data: [] })),
+        getAuthors().catch(() => ({ data: [] })),
+      ]);
+      setPublishers(Array.isArray(publishersRes?.data) ? publishersRes.data : []);
+      setAuthors(Array.isArray(authorsRes?.data) ? authorsRes.data : []);
+    } finally {
+      setPublishersLoading(false);
+      setAuthorsLoading(false);
     }
   }, []);
 
@@ -470,7 +386,7 @@ const HomeScreen = ({ navigation, route }) => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      await Promise.all([fetchHomeData(), fetchBooks(), loadUser(), loadCustomerSubscription()]);
+      await Promise.all([fetchHomeData(), fetchBooks(), fetchPublishersAndAuthors(), loadUser(), loadCustomerSubscription()]);
     } finally {
       setRefreshing(false);
     }
@@ -484,7 +400,7 @@ const HomeScreen = ({ navigation, route }) => {
     const initializeHome = async () => {
       try {
         await fetchHomeData();
-        await fetchBooks();
+        await Promise.all([fetchBooks(), fetchPublishersAndAuthors()]);
         await loadUser();
         if (!route.params?.openSubscriptionBookPicker) await loadCustomerSubscription();
       } catch (error) {
@@ -496,7 +412,7 @@ const HomeScreen = ({ navigation, route }) => {
 
     initializeHome();
     return () => { mounted = false; };
-  }, [fetchHomeData, fetchBooks, loadUser, loadCustomerSubscription, route.params?.openSubscriptionBookPicker]);
+  }, [fetchHomeData, fetchBooks, fetchPublishersAndAuthors, loadUser, loadCustomerSubscription, route.params?.openSubscriptionBookPicker]);
 
   useEffect(() => {
     if (route.params?.showSubscription) {
@@ -1004,20 +920,34 @@ const HomeScreen = ({ navigation, route }) => {
           </TouchableOpacity>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vendorsRow}>
-          {vendorsList.map(v => (
-            <TouchableOpacity
-              key={v.id}
-              style={styles.vendorItem}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('PublisherAuthors', { publisher: v })}>
-              <Image source={v.image} style={styles.vendorAvatar} resizeMode="cover" />
-              <View style={styles.ratingBadge}>
-                <Text style={styles.ratingText}>★ {v.rating}</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        {publishersLoading ? (
+          <Text style={styles.homeBookStatus}>Loading publishers...</Text>
+        ) : publishers.length === 0 ? (
+          <Text style={styles.homeBookStatus}>No publishers found.</Text>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vendorsRow}>
+            {publishers.map(v => {
+              const imageUri = getRemoteImageUri(v);
+              const displayName = v.storeName || v.name || 'Publisher';
+              return (
+                <TouchableOpacity
+                  key={v.id}
+                  style={styles.vendorItem}
+                  activeOpacity={0.8}
+                  onPress={() => navigation.navigate('PublisherAuthors', { publisher: v })}>
+                  {imageUri ? (
+                    <Image source={{ uri: imageUri }} style={styles.vendorAvatar} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.vendorAvatarFallback}>
+                      <Text style={styles.vendorAvatarInitials}>{getInitials(displayName)}</Text>
+                    </View>
+                  )}
+                  <Text style={styles.vendorLabel} numberOfLines={1}>{displayName}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
         {/* Authors */}
         <View style={styles.sectionHeaderBetween}>
@@ -1030,18 +960,34 @@ const HomeScreen = ({ navigation, route }) => {
           </TouchableOpacity>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.authorsRow}>
-          {authorsList.map(a => (
-            <TouchableOpacity
-              key={a.id}
-              style={styles.authorItem}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('AuthorDetails', { author: a })}>
-              <Image source={a.image} style={styles.authorAvatar} resizeMode="cover" />
-              <Text style={styles.authorName} numberOfLines={1}>{a.name}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        {authorsLoading ? (
+          <Text style={styles.homeBookStatus}>Loading authors...</Text>
+        ) : authors.length === 0 ? (
+          <Text style={styles.homeBookStatus}>No authors found.</Text>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.authorsRow}>
+            {authors.map(a => {
+              const imageUri = getRemoteImageUri(a);
+              const displayName = a.name || a.penName || 'Author';
+              return (
+                <TouchableOpacity
+                  key={a.id}
+                  style={styles.authorItem}
+                  activeOpacity={0.8}
+                  onPress={() => navigation.navigate('AuthorDetails', { author: a })}>
+                  {imageUri ? (
+                    <Image source={{ uri: imageUri }} style={styles.authorAvatar} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.authorAvatarFallback}>
+                      <Text style={styles.authorAvatarInitials}>{getInitials(displayName)}</Text>
+                    </View>
+                  )}
+                  <Text style={styles.authorName} numberOfLines={1}>{displayName}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
         {/* New Arrivals */}
         <View style={styles.sectionHeader}>
@@ -1689,11 +1635,35 @@ const styles = StyleSheet.create({
   vendorItem: {
     position: 'relative',
     alignItems: 'center',
+    width: 68,
   },
   vendorAvatar: {
     width: 56,
     height: 56,
     borderRadius: 12,
+    marginBottom: 6,
+  },
+  vendorAvatarFallback: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    marginBottom: 6,
+    backgroundColor: '#EDF8EB',
+    borderWidth: 1,
+    borderColor: '#D4EBD0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  vendorAvatarInitials: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: PRIMARY_GREEN,
+  },
+  vendorLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0F172A',
+    textAlign: 'center',
   },
   ratingBadge: {
     position: 'absolute',
@@ -1723,6 +1693,22 @@ const styles = StyleSheet.create({
     height: 58,
     borderRadius: 6,
     marginBottom: 6,
+  },
+  authorAvatarFallback: {
+    width: 58,
+    height: 58,
+    borderRadius: 6,
+    marginBottom: 6,
+    backgroundColor: '#EDF8EB',
+    borderWidth: 1,
+    borderColor: '#D4EBD0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  authorAvatarInitials: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: PRIMARY_GREEN,
   },
   authorName: {
     fontSize: 11,

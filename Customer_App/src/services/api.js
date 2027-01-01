@@ -282,21 +282,20 @@ export const verifyProfileEmailOtp = async (_token, otp) => {
   return verifyEmailOtp(authUser.email, otp);
 };
 
-export const sendResetEmailOtp = async email => {
-  const { error } = await supabase.auth.resetPasswordForEmail(String(email || '').trim().toLowerCase());
-  if (error) throw new Error(error.message);
-  return { success: true, message: 'Password reset email sent.' };
-};
-
-export const verifyResetEmailOtp = async (email, otp) => {
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: String(email || '').trim().toLowerCase(),
-    token: String(otp || '').trim(),
-    type: 'recovery',
+export const sendResetEmailOtp = async email =>
+  request('/auth/send-reset-email-otp', {
+    method: 'POST',
+    body: JSON.stringify({ email: String(email || '').trim().toLowerCase() }),
   });
-  if (error) throw new Error(error.message);
-  return { success: true, resetToken: data?.session?.access_token || '', data };
-};
+
+export const verifyResetEmailOtp = async (email, otp) =>
+  request('/auth/verify-reset-email-otp', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: String(email || '').trim().toLowerCase(),
+      otp: String(otp || '').trim(),
+    }),
+  });
 
 export const sendResetPhoneOtp = async phone => {
   const { error } = await supabase.auth.signInWithOtp({ phone: String(phone || '').trim() });
@@ -314,7 +313,18 @@ export const verifyResetPhoneOtp = async (phone, otp) => {
   return { success: true, resetToken: data?.session?.access_token || '', data };
 };
 
-export const resetPassword = async (_method, _identifier, _resetToken, password) => {
+export const resetPassword = async (method, identifier, resetToken, password) => {
+  if (method === 'email' || /^[a-f0-9]{64}$/i.test(String(resetToken || ''))) {
+    return request('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        method,
+        identifier: String(identifier || '').trim(),
+        resetToken: String(resetToken || '').trim(),
+        password,
+      }),
+    });
+  }
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw new Error(error.message);
   return { success: true, message: 'Password updated successfully.' };
@@ -540,6 +550,189 @@ export const getBookById = async id => {
   };
 };
 
+const mapAuthor = row => {
+  if (!row) return null;
+  const id = row.id;
+  const photo = row.profile_photo || row.avatar_url || row.photo_url || '';
+  return {
+    ...row,
+    id,
+    _id: id,
+    authorId: row.author_id || '',
+    name: row.name || '',
+    penName: row.pen_name || '',
+    bio: row.bio || '',
+    genre: row.genre || '',
+    experience: row.experience || '',
+    website: row.website || '',
+    profilePhoto: photo,
+    avatarUrl: photo,
+    photoUrl: photo,
+    image: photo,
+    publishedBooks: row.published_books ?? 0,
+    publisherType: row.publisher_type || '',
+    publisherVendorId: row.publisher_vendor_id || '',
+    publisherName: row.publisher_name || '',
+    status: row.status || '',
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
+  };
+};
+
+const mapPublisher = row => {
+  if (!row) return null;
+  const id = row.id;
+  const photo = row.profile_photo || row.logo_url || row.avatar_url || '';
+  const storeName = row.store_name || row.owner_name || '';
+  return {
+    ...row,
+    id,
+    _id: id,
+    vendorId: row.vendor_id || '',
+    storeName,
+    name: storeName,
+    ownerName: row.owner_name || '',
+    email: row.email || '',
+    phone: row.phone || '',
+    category: row.category || '',
+    city: row.city || '',
+    state: row.state || '',
+    profilePhoto: photo,
+    logoUrl: photo,
+    avatarUrl: photo,
+    image: photo,
+    rating: row.rating !== undefined && row.rating !== null ? Number(row.rating) : 0,
+    status: row.status || '',
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
+  };
+};
+
+const isActiveRowStatus = status => {
+  const s = String(status || '').trim().toLowerCase();
+  return !s || s === 'approved' || s === 'active';
+};
+
+export const getPublishers = async () => {
+  const { data, error } = await supabase
+    .from('vendors')
+    .select('id, vendor_id, store_name, owner_name, email, phone, category, city, state, profile_photo, status, created_at, updated_at')
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  const activeVendors = (data || []).filter(row => isActiveRowStatus(row.status));
+  return {
+    success: true,
+    data: activeVendors.map(mapPublisher),
+  };
+};
+
+export const getAuthors = async () => {
+  const { data, error } = await supabase
+    .from('authors')
+    .select('id, author_id, name, pen_name, bio, genre, experience, website, profile_photo, published_books, publisher_type, publisher_vendor_id, publisher_name, status, created_at, updated_at')
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+  const activeAuthors = (data || []).filter(row => isActiveRowStatus(row.status));
+  return {
+    success: true,
+    data: activeAuthors.map(mapAuthor),
+  };
+};
+
+export const getAuthorsByPublisher = async publisher => {
+  const { data: allAuthors, error } = await supabase
+    .from('authors')
+    .select('id, author_id, name, pen_name, bio, genre, experience, website, profile_photo, published_books, publisher_type, publisher_vendor_id, publisher_name, status, created_at, updated_at')
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  const vendorIds = [
+    publisher?.id,
+    publisher?._id,
+    publisher?.vendorId,
+    publisher?.vendor_id,
+  ]
+    .filter(Boolean)
+    .map(v => String(v).trim().toLowerCase());
+
+  const vendorNames = [
+    publisher?.storeName,
+    publisher?.store_name,
+    publisher?.name,
+  ]
+    .filter(Boolean)
+    .map(v => String(v).trim().toLowerCase());
+
+  if (vendorIds.length === 0 && vendorNames.length === 0) {
+    return { success: true, data: [] };
+  }
+
+  const matched = (allAuthors || []).filter(row => {
+    if (!isActiveRowStatus(row.status)) return false;
+    const rowVendorId = String(row.publisher_vendor_id || '').trim().toLowerCase();
+    const rowPublisherName = String(row.publisher_name || '').trim().toLowerCase();
+    const idMatch = Boolean(rowVendorId && vendorIds.includes(rowVendorId));
+    const nameMatch = Boolean(rowPublisherName && vendorNames.includes(rowPublisherName));
+    return idMatch || nameMatch;
+  });
+
+  return {
+    success: true,
+    data: matched.map(mapAuthor),
+  };
+};
+
+export const getBooksByAuthor = async author => {
+  const { data: allBooks, error } = await supabase
+    .from('books')
+    .select('*')
+    .eq('approved', true)
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  const authorIds = [
+    author?.id,
+    author?._id,
+    author?.authorId,
+    author?.author_id,
+  ]
+    .filter(Boolean)
+    .map(v => String(v).trim().toLowerCase());
+
+  const authorNames = [
+    author?.name,
+    author?.penName,
+    author?.pen_name,
+  ]
+    .filter(Boolean)
+    .map(v => String(v).trim().toLowerCase());
+
+  if (authorIds.length === 0 && authorNames.length === 0) {
+    return { success: true, data: [] };
+  }
+
+  const matched = (allBooks || []).filter(row => {
+    const rowStatus = String(row.status || '').trim().toLowerCase();
+    if (rowStatus && rowStatus !== 'approved' && rowStatus !== 'active' && rowStatus !== 'published') {
+      return false;
+    }
+    const rowAuthorId = String(row.author_id || '').trim().toLowerCase();
+    const rowAuthorName = String(row.author || '').trim().toLowerCase();
+    const idMatch = Boolean(rowAuthorId && authorIds.includes(rowAuthorId));
+    const nameMatch = Boolean(rowAuthorName && authorNames.includes(rowAuthorName));
+    return idMatch || nameMatch;
+  });
+
+  return {
+    success: true,
+    data: matched.map(mapBook),
+  };
+};
+
 export const getAuthorById = async id => {
   const cleanId = String(id || '').trim();
   const query = isUuid(cleanId)
@@ -548,7 +741,7 @@ export const getAuthorById = async id => {
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return { success: true, data };
+  return { success: true, data: mapAuthor(data) };
 };
 
 export const getAuthorByName = async name => {
@@ -561,7 +754,7 @@ export const getAuthorByName = async name => {
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return { success: true, data };
+  return { success: true, data: mapAuthor(data) };
 };
 
 export const recordBookView = async bookId => {

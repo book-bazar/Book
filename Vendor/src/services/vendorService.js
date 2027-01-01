@@ -174,6 +174,18 @@ export async function registerVendor(form) {
   return { ok: true, data: payload?.data || payload }
 }
 
+const getApiBases = () => {
+  const bases = [API_BASE_URL]
+  if (
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    !String(API_BASE_URL).includes('localhost:5004')
+  ) {
+    bases.push('http://localhost:5004/api')
+  }
+  return bases
+}
+
 export async function addAuthorForVendor(form) {
   const { data: { session } } = await supabase.auth.getSession()
   const token = session?.access_token
@@ -184,43 +196,63 @@ export async function addAuthorForVendor(form) {
     }
   }
 
-  const response = await fetch(`${API_BASE_URL}/authors/vendor`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      name: String(form.name || '').trim(),
-      penName: String(form.penName || '').trim(),
-      email: String(form.email || '').trim().toLowerCase(),
-      phone: String(form.phone || '').trim(),
-      password: String(form.password || ''),
-      confirmPassword: String(form.confirmPassword || ''),
-      genre: String(form.genre || '').trim(),
-      experience: String(form.experience || '').trim(),
-      publishedBooks: form.publishedBooks === '' ? 0 : Number(form.publishedBooks || 0),
-      bio: String(form.bio || '').trim(),
-      termsAccepted: Boolean(form.termsAccepted),
-    }),
+  const body = JSON.stringify({
+    name: String(form.name || '').trim(),
+    penName: String(form.penName || '').trim(),
+    email: String(form.email || '').trim().toLowerCase(),
+    phone: String(form.phone || '').trim(),
+    password: String(form.password || ''),
+    confirmPassword: String(form.confirmPassword || ''),
+    genre: String(form.genre || '').trim(),
+    experience: String(form.experience || '').trim(),
+    publishedBooks: form.publishedBooks === '' ? 0 : Number(form.publishedBooks || 0),
+    bio: String(form.bio || '').trim(),
+    termsAccepted: Boolean(form.termsAccepted),
   })
 
-  const payload = await response.json().catch(() => ({}))
-  if (!response.ok || payload?.success === false) {
-    return {
-      ok: false,
-      message: payload?.message || 'Unable to add author.',
+  let lastError = null
+  for (const base of getApiBases()) {
+    try {
+      const response = await fetch(`${base}/authors/vendor`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body,
+      })
+
+      const payload = await response.json().catch(() => ({}))
+      if (response.status === 404 && base !== 'http://localhost:5004/api') {
+        lastError = payload?.message || 'Unable to reach author registration endpoint.'
+        continue
+      }
+      if (!response.ok || payload?.success === false) {
+        return {
+          ok: false,
+          message: payload?.message || 'Unable to add author.',
+        }
+      }
+
+      const created = payload?.data || payload
+      return {
+        ok: true,
+        data: {
+          ...created,
+          id: created._id || created.id,
+          authorId: created.authorId || created.author_id || '',
+        },
+      }
+    } catch (err) {
+      lastError = err?.message || 'Unable to connect to the server.'
     }
   }
 
-  const created = payload?.data || payload
   return {
-    ok: true,
-    data: {
-      ...created,
-      id: created._id || created.id,
-      authorId: created.authorId || created.author_id || '',
-    },
+    ok: false,
+    message: lastError && lastError !== 'Failed to fetch'
+      ? lastError
+      : 'Unable to reach the BookBazar API server. Please make sure the server is running and try again.',
   }
 }
 

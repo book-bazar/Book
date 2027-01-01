@@ -1,81 +1,118 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   View,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
   Image,
-  StatusBar
+  StatusBar,
 } from 'react-native';
 import { AppText as Text } from '../../components/AppText';
 import ScreenHeaderTitle from '../../components/ScreenHeaderTitle';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useStatusBar } from '../../hooks/useStatusBar';
+import { getAuthorsByPublisher } from '../../services/api';
 
 const PRIMARY_GREEN = '#54AE44';
 
-const person1 = require('../../../assets/Authors/Person1.jpg');
-const person2 = require('../../../assets/Authors/Person2.jpg');
-const person3 = require('../../../assets/Authors/Person3.jpg');
-const person4 = require('../../../assets/Authors/Person4.jpg');
-const person5 = require('../../../assets/Authors/Person5.jpg');
+const getInitials = (name = '') => {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'A';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
 
-const categories = ['All', 'Poets', 'Playwrights', 'Novelists', 'Journalists', 'Other'];
-
-const publisherAuthorMap = {
-  Wattpad: [
-    { id: 'w1', name: 'John Freeman', role: 'Novelist', desc: 'American writer he was the editor of the Freeman magazine.', image: person1 },
-    { id: 'w2', name: 'Adam Dalva', role: 'Editor', desc: 'He is the senior fiction editor of guernica magazine.', image: person2 },
-    { id: 'w3', name: 'Tess Gunty', role: 'Novelist', desc: 'Gunty was born and raised in South Bend, Indiana.', image: person4 },
-  ],
-  Kuromi: [
-    { id: 'k1', name: 'Abraham Verghese', role: 'Novelist', desc: 'He is the professor and Linda R. Meier and chair at Stanford.', image: person3 },
-    { id: 'k2', name: 'Ann Napolitano', role: 'Author', desc: 'She is the author of the novels A Good Hard Look and Dear Edward.', image: person5 },
-    { id: 'k3', name: 'Hernan Diaz', role: 'Writer', desc: 'Author of In the Distance and Trust, Pulitzer Prize winner.', image: person1 },
-  ],
-  'Crane & Co': [
-    { id: 'c1', name: 'Marcus Thorne', role: 'Novelist', desc: 'Renowned novelist and essayist specializing in modern fiction.', image: person2 },
-    { id: 'c2', name: 'Elena Gilbert', role: 'Poet', desc: 'Bestselling author of contemporary fiction and romance novels.', image: person3 },
-    { id: 'c3', name: 'Tess Gunty', role: 'Novelist', desc: 'Gunty was born and raised in South Bend, Indiana.', image: person4 },
-  ],
-  GooDay: [
-    { id: 'g1', name: 'Ann Napolitano', role: 'Author', desc: 'She is the author of the novels A Good Hard Look and Dear Edward.', image: person5 },
-    { id: 'g2', name: 'John Freeman', role: 'Novelist', desc: 'American writer he was the editor of the Freeman magazine.', image: person1 },
-  ],
-  Warehouse: [
-    { id: 'h1', name: 'Adam Dalva', role: 'Editor', desc: 'He is the senior fiction editor of guernica magazine.', image: person2 },
-    { id: 'h2', name: 'Hernan Diaz', role: 'Writer', desc: 'Author of In the Distance and Trust, Pulitzer Prize winner.', image: person1 },
-  ],
-  'Peppa Pig': [
-    { id: 'p1', name: 'Abraham Verghese', role: 'Novelist', desc: 'He is the professor and Linda R. Meier and chair at Stanford.', image: person3 },
-    { id: 'p2', name: 'Elena Gilbert', role: 'Poet', desc: 'Bestselling author of contemporary fiction and romance novels.', image: person3 },
-  ],
-  Jstor: [
-    { id: 'j1', name: 'Marcus Thorne', role: 'Novelist', desc: 'Renowned novelist and essayist specializing in modern fiction.', image: person2 },
-    { id: 'j2', name: 'John Freeman', role: 'Novelist', desc: 'American writer he was the editor of the Freeman magazine.', image: person1 },
-  ],
-  Peloton: [
-    { id: 'pe1', name: 'Tess Gunty', role: 'Novelist', desc: 'Gunty was born and raised in South Bend, Indiana.', image: person4 },
-    { id: 'pe2', name: 'Ann Napolitano', role: 'Author', desc: 'She is the author of the novels A Good Hard Look and Dear Edward.', image: person5 },
-  ],
-  Haymarket: [
-    { id: 'ha1', name: 'Hernan Diaz', role: 'Writer', desc: 'Author of In the Distance and Trust, Pulitzer Prize winner.', image: person1 },
-    { id: 'ha2', name: 'Abraham Verghese', role: 'Novelist', desc: 'He is the professor and Linda R. Meier and chair at Stanford.', image: person3 },
-  ],
+const getImageSource = (item) => {
+  const raw =
+    item?.profilePhoto ||
+    item?.profile_photo ||
+    item?.avatarUrl ||
+    item?.photoUrl ||
+    item?.image;
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed ? { uri: trimmed } : null;
+  }
+  if (typeof raw === 'object' && typeof raw.uri === 'string' && raw.uri.trim()) {
+    return { uri: raw.uri.trim() };
+  }
+  return null;
 };
 
 const PublisherAuthorsScreen = ({ route, navigation }) => {
   useStatusBar('dark-content');
-  const publisher = route?.params?.publisher || { name: 'Wattpad' };
+  const publisher = route?.params?.publisher || route?.params?.vendor || null;
+  const publisherName =
+    publisher?.storeName ||
+    publisher?.store_name ||
+    publisher?.name ||
+    publisher?.ownerName ||
+    publisher?.owner_name ||
+    'Publisher';
+
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [allAuthors, setAllAuthors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadAuthors = async () => {
+      if (!publisher) {
+        if (isMounted) {
+          setAllAuthors([]);
+          setLoading(false);
+        }
+        return;
+      }
+      setLoading(true);
+      setErrorMessage('');
+      try {
+        const res = await getAuthorsByPublisher(publisher);
+        const list = Array.isArray(res?.data) ? res.data : [];
+        if (isMounted) {
+          setAllAuthors(list);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setAllAuthors([]);
+          setErrorMessage(err?.message || 'Unable to load authors.');
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+    loadAuthors();
+    return () => {
+      isMounted = false;
+    };
+  }, [publisher]);
+
+  const categories = useMemo(() => {
+    const genreSet = new Set();
+    allAuthors.forEach((author) => {
+      const g = String(author?.genre || '').trim();
+      if (g) genreSet.add(g);
+    });
+    return ['All', ...Array.from(genreSet), 'Other'];
+  }, [allAuthors]);
 
   const authors = useMemo(() => {
-    const source = publisherAuthorMap[publisher.name] || publisherAuthorMap.Wattpad;
-    if (selectedCategory === 'All') return source;
+    if (selectedCategory === 'All') return allAuthors;
     if (selectedCategory === 'Other') return [];
-    return source.filter(author => author.role && author.role.toLowerCase().includes(selectedCategory.toLowerCase().slice(0, -1)) || author.name.toLowerCase().includes(selectedCategory.toLowerCase().slice(0, -1)));
-  }, [publisher.name, selectedCategory]);
+    const target = selectedCategory.toLowerCase();
+    return allAuthors.filter(
+      (author) => String(author?.genre || '').trim().toLowerCase() === target,
+    );
+  }, [allAuthors, selectedCategory]);
 
   const handleOtherPress = () => navigation.navigate('Authors');
 
@@ -99,7 +136,7 @@ const PublisherAuthorsScreen = ({ route, navigation }) => {
           </Svg>
         </TouchableOpacity>
 
-        <ScreenHeaderTitle style={styles.headerTitle}>{publisher.name}</ScreenHeaderTitle>
+        <ScreenHeaderTitle style={styles.headerTitle}>{publisherName}</ScreenHeaderTitle>
 
         <TouchableOpacity
           style={styles.iconButton}
@@ -118,11 +155,11 @@ const PublisherAuthorsScreen = ({ route, navigation }) => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.titleSection}>
           <Text style={styles.subHeading}>Check the authors</Text>
-          <Text variant="h1" style={styles.mainTitle}>{publisher.name}</Text>
+          <Text variant="h1" style={styles.mainTitle}>{publisherName}</Text>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsContainer}>
-          {categories.map(cat => {
+          {categories.map((cat) => {
             const isSelected = selectedCategory === cat;
             const isOther = cat === 'Other';
 
@@ -139,22 +176,52 @@ const PublisherAuthorsScreen = ({ route, navigation }) => {
         </ScrollView>
 
         <View style={styles.authorsListContainer}>
-          {authors.length > 0 ? authors.map(author => (
-            <TouchableOpacity
-              key={author.id}
-              style={styles.authorCard}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('AuthorDetails', { author })}>
-              <Image source={author.image} style={styles.authorAvatar} resizeMode="cover" />
-              <View style={styles.authorInfo}>
-                <Text style={styles.authorName}>{author.name}</Text>
-                <Text style={styles.authorDesc} numberOfLines={2}>{author.desc}</Text>
-              </View>
-            </TouchableOpacity>
-          )) : (
-            <TouchableOpacity onPress={handleOtherPress} style={styles.otherCard}>
-              <Text style={styles.otherText}>Open all authors</Text>
-            </TouchableOpacity>
+          {loading ? (
+            <View style={styles.stateBox}>
+              <ActivityIndicator size="small" color={PRIMARY_GREEN} />
+              <Text style={styles.stateText}>Loading authors...</Text>
+            </View>
+          ) : errorMessage ? (
+            <View style={styles.stateBox}>
+              <Text style={styles.stateText}>{errorMessage}</Text>
+            </View>
+          ) : authors.length > 0 ? (
+            authors.map((author) => {
+              const displayName = author?.name || author?.penName || 'Author';
+              const displayDesc = author?.bio || author?.genre || '';
+              const avatarSource = getImageSource(author);
+
+              return (
+                <TouchableOpacity
+                  key={String(author?.id || author?.authorId || displayName)}
+                  style={styles.authorCard}
+                  activeOpacity={0.8}
+                  onPress={() => navigation.navigate('AuthorDetails', { author, publisher })}>
+                  {avatarSource ? (
+                    <Image source={avatarSource} style={styles.authorAvatar} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.authorAvatarFallback}>
+                      <Text style={styles.authorAvatarInitials}>{getInitials(displayName)}</Text>
+                    </View>
+                  )}
+                  <View style={styles.authorInfo}>
+                    <Text style={styles.authorName}>{displayName}</Text>
+                    {displayDesc ? (
+                      <Text style={styles.authorDesc} numberOfLines={2}>{displayDesc}</Text>
+                    ) : (
+                      <Text style={styles.authorDescMuted}>Author</Text>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          ) : (
+            <View style={styles.stateBox}>
+              <Text style={styles.stateText}>No authors found for this publisher.</Text>
+              <TouchableOpacity onPress={handleOtherPress} style={styles.otherCard}>
+                <Text style={styles.otherText}>Open all authors</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -239,6 +306,23 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
     marginRight: 16,
+    backgroundColor: '#F1F5F9',
+  },
+  authorAvatarFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    marginRight: 16,
+    backgroundColor: '#E8F5E5',
+    borderWidth: 1,
+    borderColor: '#CBE7C5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authorAvatarInitials: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#2B7A1E',
   },
   authorInfo: {
     flex: 1,
@@ -254,16 +338,32 @@ const styles = StyleSheet.create({
     color: '#64748B',
     lineHeight: 18,
   },
+  authorDescMuted: {
+    fontSize: 13,
+    color: '#94A3B8',
+    lineHeight: 18,
+  },
+  stateBox: {
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 12,
+  },
+  stateText: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+  },
   otherCard: {
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    backgroundColor: '#F8FAFC',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    backgroundColor: '#F1F8EF',
     alignItems: 'center',
   },
   otherText: {
     color: PRIMARY_GREEN,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

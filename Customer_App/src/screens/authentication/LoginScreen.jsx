@@ -197,7 +197,12 @@ const LoginScreen = ({ navigation }) => {
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
                 <Text style={styles.label}>Password</Text>
-                <TouchableOpacity onPress={() => navigation.navigate('ResetPassword')}>
+                <TouchableOpacity
+                  onPress={() => {
+                    const entered = email.trim();
+                    const initialEmail = entered.includes('@') ? entered : '';
+                    navigation.navigate('ResetPassword', { email: initialEmail });
+                  }}>
                   <Text style={styles.forgot}>Forgot password?</Text>
                 </TouchableOpacity>
               </View>

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -25,6 +26,7 @@ const HelpSupportScreen = ({ navigation }) => {
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState({ type: '', message: '' });
+  const [successPopupVisible, setSuccessPopupVisible] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -97,11 +99,9 @@ const HelpSupportScreen = ({ navigation }) => {
         return;
       }
 
-      setStatus({
-        type: 'success',
-        message: 'Your support request has been sent successfully!',
-      });
       setDescription('');
+      setStatus({ type: '', message: '' });
+      setSuccessPopupVisible(true);
     } catch {
       setStatus({
         type: 'error',
@@ -110,6 +110,11 @@ const HelpSupportScreen = ({ navigation }) => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSuccessOk = () => {
+    setSuccessPopupVisible(false);
+    navigation.goBack();
   };
 
   return (
@@ -225,20 +230,10 @@ const HelpSupportScreen = ({ navigation }) => {
               />
             </View>
 
-            {status.message ? (
-              <View
-                style={[
-                  styles.statusBox,
-                  status.type === 'success' ? styles.statusSuccess : styles.statusError,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusText,
-                    status.type === 'success' ? styles.statusTextSuccess : styles.statusTextError,
-                  ]}
-                >
-                  {status.type === 'success' ? '✓ ' : '⚠ '}
+            {status.type === 'error' && status.message ? (
+              <View style={[styles.statusBox, styles.statusError]}>
+                <Text style={[styles.statusText, styles.statusTextError]}>
+                  {'⚠ '}
                   {status.message}
                 </Text>
               </View>
@@ -260,6 +255,41 @@ const HelpSupportScreen = ({ navigation }) => {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={successPopupVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={handleSuccessOk}
+      >
+        <View style={styles.popupOverlay}>
+          <View style={styles.popupCard}>
+            <View style={styles.popupIconCircle}>
+              <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M20 6 9 17l-5-5"
+                  stroke={PRIMARY_GREEN}
+                  strokeWidth={2.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+            <Text style={styles.popupTitle}>Request Submitted</Text>
+            <Text style={styles.popupMessage}>
+              Our support team will contact you soon.
+            </Text>
+            <TouchableOpacity
+              style={styles.popupButton}
+              onPress={handleSuccessOk}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <Text style={styles.popupButtonText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -391,6 +421,67 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   submitButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  popupOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 30, 16, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  popupCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#D4EBD0',
+    paddingVertical: 26,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    shadowColor: '#121E10',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  popupIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#EDF8EB',
+    borderWidth: 1.5,
+    borderColor: '#D4EBD0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  popupTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1A2E16',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  popupMessage: {
+    fontSize: 14,
+    color: '#5B6B5E',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  popupButton: {
+    width: '100%',
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: PRIMARY_GREEN,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popupButtonText: {
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',

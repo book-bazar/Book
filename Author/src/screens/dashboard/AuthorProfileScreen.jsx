@@ -27,6 +27,17 @@ const genreOptions = [
   'Fantasy', 'Horror', 'Biography', 'Self-Help', 'Poetry', "Children's", 'History',
 ]
 
+const isBlankOrDefaultPublisher = value => {
+  const normalized = String(value || '').trim().toLowerCase()
+  return !normalized || normalized === 'bookbazar'
+}
+
+const resolveCreatorName = authorObj => {
+  const rawName = String(authorObj?.publisherName || authorObj?.publisher_name || '').trim()
+  if (rawName && rawName.toLowerCase() !== 'bookbazar') return rawName
+  return 'BookBazar'
+}
+
 export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
   const [form, setForm] = useState(() => createProfileForm(author))
   const [isEditing, setIsEditing] = useState(false)
@@ -40,6 +51,107 @@ export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
   const [photoError, setPhotoError] = useState('')
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false)
   const [profilePhoto, setProfilePhoto] = useState(author?.profilePhoto || '')
+  const [createdBy, setCreatedBy] = useState(() => resolveCreatorName(author))
+
+  useEffect(() => {
+    setCreatedBy(resolveCreatorName(author))
+    let active = true
+
+    const loadCreator = async () => {
+      const propVendorId = author?.publisherVendorId || author?.publisher_vendor_id || ''
+      const propPublisherName = String(author?.publisherName || author?.publisher_name || '').trim()
+
+      let freshRow = null
+      try {
+        if (author?.id) {
+          const { data } = await supabase
+            .from('authors')
+            .select('*')
+            .eq('id', author.id)
+            .maybeSingle()
+          freshRow = data || null
+        }
+
+        if (!freshRow) {
+          const { data: { session } } = await supabase.auth.getSession()
+          const authUserId = author?.authUserId || author?.auth_user_id || session?.user?.id || ''
+          if (authUserId) {
+            const { data } = await supabase
+              .from('authors')
+              .select('*')
+              .eq('auth_user_id', authUserId)
+              .maybeSingle()
+            freshRow = data || null
+          }
+        }
+
+        if (!freshRow && author?.email) {
+          const { data } = await supabase
+            .from('authors')
+            .select('*')
+            .ilike('email', String(author.email).trim())
+            .maybeSingle()
+          freshRow = data || null
+        }
+
+        let resolvedName = String(
+          freshRow?.publisher_name || propPublisherName || '',
+        ).trim()
+        const vendorId = String(
+          freshRow?.publisher_vendor_id || propVendorId || '',
+        ).trim()
+
+        if (vendorId && isBlankOrDefaultPublisher(resolvedName)) {
+          let vendorRow = null
+          const byId = await supabase
+            .from('vendors')
+            .select('store_name, owner_name')
+            .eq('id', vendorId)
+            .maybeSingle()
+          vendorRow = byId?.data || null
+
+          if (!vendorRow) {
+            const byVendorId = await supabase
+              .from('vendors')
+              .select('store_name, owner_name')
+              .eq('vendor_id', vendorId)
+              .maybeSingle()
+            vendorRow = byVendorId?.data || null
+          }
+
+          const vendorStoreName = String(
+            vendorRow?.store_name || vendorRow?.owner_name || '',
+          ).trim()
+          if (vendorStoreName) {
+            resolvedName = vendorStoreName
+          }
+        }
+
+        const finalCreator = !isBlankOrDefaultPublisher(resolvedName) ? resolvedName : 'BookBazar'
+        if (!active) return
+        setCreatedBy(finalCreator)
+
+        const propNormalized = !isBlankOrDefaultPublisher(propPublisherName) ? propPublisherName : 'BookBazar'
+        if (freshRow && finalCreator !== propNormalized && finalCreator !== 'BookBazar') {
+          const normalized = normalizeAuthor({
+            ...freshRow,
+            publisher_name: finalCreator,
+          })
+          onAuthorUpdated?.(normalized)
+        }
+      } catch {
+        // Keep prop-derived creator name on lookup errors
+      }
+    }
+
+    if (isBlankOrDefaultPublisher(author?.publisherName || author?.publisher_name) || author?.publisherVendorId || author?.publisher_vendor_id) {
+      loadCreator()
+    }
+
+    return () => {
+      active = false
+    }
+  }, [author?.id, author?.email, author?.authUserId, author?.auth_user_id, author?.publisherName, author?.publisher_name, author?.publisherVendorId, author?.publisher_vendor_id])
 
   useEffect(() => () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview)
@@ -199,6 +311,7 @@ export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
               </>
             )}
             <strong>{form.name || 'Author Name'}</strong>
+            <small>Created by {createdBy}</small>
             <span className={`ad-badge ad-badge--${status === 'approved' ? 'green' : 'orange'}`} style={{ marginTop: 8 }}>{statusLabel}</span>
           </div>
           <button
@@ -262,6 +375,10 @@ export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
             <label className="ad-field">
               <span>Published Books</span>
               <input type="number" min="0" step="1" value={form.publishedBooks} onChange={updateField('publishedBooks')} disabled={!isEditing} />
+            </label>
+            <label className="ad-field">
+              <span>Created by</span>
+              <input value={createdBy} readOnly title="Account creator / publisher" />
             </label>
             <label className="ad-field ad-profile-bio-field">
               <span>Short Biography</span>

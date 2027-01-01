@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
   Image,
-  StatusBar
+  StatusBar,
+  RefreshControl,
 } from 'react-native';
 import { AppText as Text } from '../../components/AppText';
 import ScreenHeaderTitle from '../../components/ScreenHeaderTitle';
@@ -13,71 +14,70 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useStatusBar } from '../../hooks/useStatusBar';
 import BottomTabBar from '../../components/BottomTabBar';
+import { getAuthors } from '../../services/api';
 
 const PRIMARY_GREEN = '#54AE44';
 
-const person1 = require('../../../assets/Authors/Person1.jpg');
-const person2 = require('../../../assets/Authors/Person2.jpg');
-const person3 = require('../../../assets/Authors/Person3.jpg');
-const person4 = require('../../../assets/Authors/Person4.jpg');
-const person5 = require('../../../assets/Authors/Person5.jpg');
+const getInitials = (name = '') => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
 
-const categories = ['All', 'Poets', 'Playwrights', 'Novelists', 'Journalists'];
-
-const authorsData = [
-  {
-    id: '1',
-    name: 'John Freeman',
-    desc: 'American writer he was the editor of the Freeman magazine.',
-    image: person1,
-  },
-  {
-    id: '2',
-    name: 'Adam Dalva',
-    desc: 'He is the senior fiction editor of guernica magazine.',
-    image: person2,
-  },
-  {
-    id: '3',
-    name: 'Abraham verghese',
-    desc: 'He is the professor and Linda R. Meier and chair at Stanford.',
-    image: person3,
-  },
-  {
-    id: '4',
-    name: 'Tess Gunty',
-    desc: 'Gunty was born and raised in south bend,indiana.',
-    image: person4,
-  },
-  {
-    id: '5',
-    name: 'Ann Napolitano',
-    desc: 'She is the author of the novels A Good Hard Look and Dear Edward.',
-    image: person5,
-  },
-  {
-    id: '6',
-    name: 'Hernan Diaz',
-    desc: 'Author of In the Distance and Trust, Pulitzer Prize winner.',
-    image: person1,
-  },
-  {
-    id: '7',
-    name: 'Elena Gilbert',
-    desc: 'Bestselling author of contemporary fiction and romance novels.',
-    image: person2,
-  },
-  {
-    id: '8',
-    name: 'Marcus Thorne',
-    desc: 'Renowned novelist and essayist specializing in modern fiction.',
-    image: person3,
-  },
-];
+const getRemoteImageUri = (item) => {
+  const raw = item?.image || item?.profilePhoto || item?.avatarUrl || item?.photoUrl || '';
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : '';
+};
 
 const AuthorsScreen = ({ navigation }) => {
   useStatusBar('dark-content');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [authors, setAuthors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadAuthors = useCallback(async () => {
+    try {
+      const response = await getAuthors();
+      setAuthors(Array.isArray(response?.data) ? response.data : []);
+    } catch (err) {
+      setAuthors([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAuthors();
+  }, [loadAuthors]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await loadAuthors();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const categories = useMemo(() => {
+    const unique = Array.from(
+      new Set(
+        authors
+          .map(a => String(a.genre || '').trim())
+          .filter(Boolean)
+      )
+    );
+    return ['All', ...unique];
+  }, [authors]);
+
+  const filteredAuthors = useMemo(() => {
+    if (selectedCategory === 'All') return authors;
+    return authors.filter(
+      a => String(a.genre || '').trim().toLowerCase() === selectedCategory.toLowerCase()
+    );
+  }, [authors, selectedCategory]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -118,7 +118,15 @@ const AuthorsScreen = ({ navigation }) => {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}>
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={[PRIMARY_GREEN]}
+            tintColor={PRIMARY_GREEN}
+          />
+        }>
         {/* Title Group */}
         <View style={styles.titleSection}>
           <Text style={styles.subHeading}>Check the authors</Text>
@@ -126,48 +134,69 @@ const AuthorsScreen = ({ navigation }) => {
         </View>
 
         {/* Filter Tabs */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabsContainer}>
-          {categories.map(cat => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                onPress={() => setSelectedCategory(cat)}
-                style={styles.tabItem}>
-                <Text
-                  style={[
-                    styles.tabText,
-                    isSelected && styles.activeTabText,
-                  ]}>
-                  {cat}
-                </Text>
-                {isSelected && <View style={styles.activeTabIndicator} />}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {categories.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabsContainer}>
+            {categories.map(cat => {
+              const isSelected = selectedCategory === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  onPress={() => setSelectedCategory(cat)}
+                  style={styles.tabItem}>
+                  <Text
+                    style={[
+                      styles.tabText,
+                      isSelected && styles.activeTabText,
+                    ]}>
+                    {cat}
+                  </Text>
+                  {isSelected && <View style={styles.activeTabIndicator} />}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
         {/* Authors List */}
-        <View style={styles.authorsListContainer}>
-          {authorsData.map(author => (
-            <TouchableOpacity
-              key={author.id}
-              style={styles.authorCard}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('AuthorDetails', { author })}>
-              <Image source={author.image} style={styles.authorAvatar} resizeMode="cover" />
-              <View style={styles.authorInfo}>
-                <Text style={styles.authorName}>{author.name}</Text>
-                <Text style={styles.authorDesc} numberOfLines={2}>
-                  {author.desc}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {loading ? (
+          <Text style={styles.emptyText}>Loading authors...</Text>
+        ) : filteredAuthors.length === 0 ? (
+          <Text style={styles.emptyText}>No authors found.</Text>
+        ) : (
+          <View style={styles.authorsListContainer}>
+            {filteredAuthors.map(author => {
+              const imageUri = getRemoteImageUri(author);
+              const displayName = author.name || author.penName || 'Author';
+              const description = author.bio || author.genre || author.publisherName || '';
+              return (
+                <TouchableOpacity
+                  key={author.id}
+                  style={styles.authorCard}
+                  activeOpacity={0.8}
+                  onPress={() => navigation.navigate('AuthorDetails', { author })}>
+                  {imageUri ? (
+                    <Image source={{ uri: imageUri }} style={styles.authorAvatar} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.authorAvatarFallback}>
+                      <Text style={styles.authorAvatarInitials}>{getInitials(displayName)}</Text>
+                    </View>
+                  )}
+                  <View style={styles.authorInfo}>
+                    <Text style={styles.authorName}>{displayName}</Text>
+                    {description ? (
+                      <Text style={styles.authorDesc} numberOfLines={2}>
+                        {description}
+                      </Text>
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
       <BottomTabBar activeTab="" navigation={navigation} />
     </SafeAreaView>
@@ -252,6 +281,22 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     marginRight: 16,
   },
+  authorAvatarFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    marginRight: 16,
+    backgroundColor: '#EDF8EB',
+    borderWidth: 1,
+    borderColor: '#D4EBD0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  authorAvatarInitials: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: PRIMARY_GREEN,
+  },
   authorInfo: {
     flex: 1,
   },
@@ -265,6 +310,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
     lineHeight: 18,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#94A3B8',
+    textAlign: 'center',
+    paddingVertical: 32,
   },
 });
 

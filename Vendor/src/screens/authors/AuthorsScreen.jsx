@@ -57,7 +57,6 @@ function ThemedSelect({ value, onChange, options, placeholder }) {
           })}
         </div>
       )}
-      <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
     </div>
   )
 }
@@ -500,7 +499,7 @@ function AuthorsScreen({ vendor }) {
               <h2>Add New Author</h2>
               <button type="button" className="vd-modal-close" onClick={() => setShowAdd(false)}>✕</button>
             </div>
-            <form onSubmit={handleAdd} noValidate>
+            <form onSubmit={handleAdd} noValidate autoComplete="off">
               <div className="vd-modal-body vd-author-form-grid">
                 <div className="vd-author-steps" role="tablist" aria-label="Author signup steps">
                   <span className={`vd-author-step ${modalStep === 1 ? 'active' : 'done'}`}>
@@ -620,9 +619,15 @@ function AuthorsScreen({ vendor }) {
                 <button type="button" className="vd-modal-cancel" onClick={() => (modalStep === 2 ? (setModalStep(1), setFormError('')) : setShowAdd(false))}>
                   {modalStep === 2 ? 'Back' : 'Cancel'}
                 </button>
-                <button type="submit" className="vd-modal-submit">
-                  {modalStep === 1 ? 'Next' : 'Add Author'}
-                </button>
+                {modalStep === 1 ? (
+                  <button type="button" className="vd-modal-submit" onClick={goToStepTwo}>
+                    Next
+                  </button>
+                ) : (
+                  <button type="submit" className="vd-modal-submit">
+                    Add Author
+                  </button>
+                )}
               </div>
             </form>
           </div>

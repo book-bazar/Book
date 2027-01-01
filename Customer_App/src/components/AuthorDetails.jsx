@@ -1,47 +1,112 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   View,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
   Image,
   Dimensions,
-  StatusBar
+  StatusBar,
 } from 'react-native';
 import { AppText as Text } from './AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useStatusBar } from '../hooks/useStatusBar';
+import { getBooksByAuthor } from '../services/api';
 
 const PRIMARY_GREEN = '#54AE44';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_ITEM_WIDTH = (SCREEN_WIDTH - 40 - 16) / 2;
 
-const bookCover1 = require('../../assets/Books/Book1.jpg');
-const bookCover2 = require('../../assets/Books/Book2.jpg');
-const bookCover3 = require('../../assets/Books/Book3.jpg');
-const bookCover4 = require('../../assets/Books/Book4.jpg');
+const getInitials = (name = '') => {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'A';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
+
+const getUriSource = (raw) => {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed ? { uri: trimmed } : null;
+  }
+  if (typeof raw === 'object' && typeof raw.uri === 'string' && raw.uri.trim()) {
+    return { uri: raw.uri.trim() };
+  }
+  return null;
+};
+
+const formatBookPrice = (book) => {
+  const raw = book?.appPrice ?? book?.app_price ?? book?.price;
+  if (raw === undefined || raw === null || raw === '') return '';
+  const str = String(raw).trim();
+  if (!str) return '';
+  return str.startsWith('₹') ? str : `₹${str}`;
+};
 
 const AuthorDetails = ({ route, navigation }) => {
   useStatusBar('dark-content');
-  const passedAuthor = route?.params?.author;
+  const passedAuthor = route?.params?.author || null;
 
-  const author = {
-    name: passedAuthor?.name || 'Tess Gunty',
-    role: passedAuthor?.role || 'Novelist',
-    rating: passedAuthor?.rating || '4.0',
-    about:
-      passedAuthor?.desc ||
-      passedAuthor?.about ||
-      'Gunty was born and raised in South Bend, Indiana. She graduated from the University of Notre Dame with a Bachelor of Arts in English and from New York University.',
-    image: passedAuthor?.image || require('../../assets/Authors/Person4.jpg'),
-    books: [
-      { id: '1', title: 'The Da vinci Code', price: '₹19.99', image: bookCover1 },
-      { id: '2', title: 'Carrie Fisher', price: '₹27.12', image: bookCover2 },
-      { id: '3', title: 'The Good Sister', price: '₹27.12', image: bookCover3 },
-      { id: '4', title: 'The Waiting', price: '₹27.12', image: bookCover4 },
-    ],
-  };
+  const [books, setBooks] = useState([]);
+  const [loadingBooks, setLoadingBooks] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadBooks = async () => {
+      if (!passedAuthor) {
+        if (isMounted) {
+          setBooks([]);
+          setLoadingBooks(false);
+        }
+        return;
+      }
+      setLoadingBooks(true);
+      setErrorMessage('');
+      try {
+        const res = await getBooksByAuthor(passedAuthor);
+        const list = Array.isArray(res?.data) ? res.data : [];
+        if (isMounted) {
+          setBooks(list);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setBooks([]);
+          setErrorMessage(err?.message || 'Unable to load books.');
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingBooks(false);
+        }
+      }
+    };
+    loadBooks();
+    return () => {
+      isMounted = false;
+    };
+  }, [passedAuthor]);
+
+  const authorName = passedAuthor?.name || passedAuthor?.penName || 'Author';
+  const authorRole =
+    passedAuthor?.genre ||
+    passedAuthor?.role ||
+    (passedAuthor?.publisherName ? `Published by ${passedAuthor.publisherName}` : 'Author');
+  const authorAbout = passedAuthor?.bio || passedAuthor?.desc || passedAuthor?.about || '';
+  const authorImage = getUriSource(
+    passedAuthor?.profilePhoto ||
+      passedAuthor?.profile_photo ||
+      passedAuthor?.avatarUrl ||
+      passedAuthor?.photoUrl ||
+      passedAuthor?.image,
+  );
+  const numericRating = Number(passedAuthor?.rating);
+  const hasRating = Number.isFinite(numericRating) && numericRating > 0;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -70,25 +135,37 @@ const AuthorDetails = ({ route, navigation }) => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
-        
         {/* Author Avatar & Header Info */}
         <View style={styles.profileSection}>
-          <Image source={author.image} style={styles.profileAvatar} resizeMode="cover" />
-          <Text style={styles.roleText}>{author.role}</Text>
-          <Text style={styles.authorName}>{author.name}</Text>
+          {authorImage ? (
+            <Image source={authorImage} style={styles.profileAvatar} resizeMode="cover" />
+          ) : (
+            <View style={styles.profileAvatarFallback}>
+              <Text style={styles.profileAvatarInitials}>{getInitials(authorName)}</Text>
+            </View>
+          )}
+          <Text style={styles.roleText}>{authorRole}</Text>
+          <Text style={styles.authorName}>{authorName}</Text>
 
-          {/* Rating Row */}
-          <View style={styles.ratingRow}>
-            {[1, 2, 3, 4].map(star => (
-              <Svg key={star} width={20} height={20} viewBox="0 0 24 24" fill="#F59E0B">
-                <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-              </Svg>
-            ))}
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="#1E293B">
-              <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-            </Svg>
-            <Text style={styles.ratingValue}>({author.rating})</Text>
-          </View>
+          {passedAuthor?.publisherName ? (
+            <Text style={styles.publisherText}>{passedAuthor.publisherName}</Text>
+          ) : null}
+
+          {hasRating && (
+            <View style={styles.ratingRow}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Svg
+                  key={star}
+                  width={20}
+                  height={20}
+                  viewBox="0 0 24 24"
+                  fill={star <= Math.round(numericRating) ? '#F59E0B' : '#CBD5E1'}>
+                  <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                </Svg>
+              ))}
+              <Text style={styles.ratingValue}>({numericRating.toFixed(1)})</Text>
+            </View>
+          )}
         </View>
 
         {/* About Section */}
@@ -97,31 +174,67 @@ const AuthorDetails = ({ route, navigation }) => {
             <View style={styles.verticalGreenLine} />
             <Text variant="h3" style={styles.sectionHeading}>About</Text>
           </View>
-          <Text style={styles.aboutText}>{author.about}</Text>
+          <Text style={styles.aboutText}>
+            {authorAbout || 'No biography available yet.'}
+          </Text>
         </View>
 
-        {/* Products Section */}
+        {/* Books Section */}
         <View style={styles.sectionBlock}>
           <View style={styles.sectionTitleContainer}>
             <View style={styles.verticalGreenLine} />
-            <Text variant="h3" style={styles.sectionHeading}>Products</Text>
+            <Text variant="h3" style={styles.sectionHeading}>Books</Text>
           </View>
 
-          <View style={styles.productsGrid}>
-            {author.books.map(book => (
-              <TouchableOpacity
-                key={book.id}
-                style={styles.productCard}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('ViewBook', { book })}>
-                <Image source={book.image} style={styles.productImage} resizeMode="cover" />
-                <Text variant="bookTitle" style={styles.productTitle} numberOfLines={1}>
-                  {book.title}
-                </Text>
-                <Text style={styles.productPrice}>{book.price}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          {loadingBooks ? (
+            <View style={styles.stateBox}>
+              <ActivityIndicator size="small" color={PRIMARY_GREEN} />
+              <Text style={styles.stateText}>Loading books...</Text>
+            </View>
+          ) : errorMessage ? (
+            <View style={styles.stateBox}>
+              <Text style={styles.stateText}>{errorMessage}</Text>
+            </View>
+          ) : books.length > 0 ? (
+            <View style={styles.productsGrid}>
+              {books.map((book) => {
+                const coverSource = getUriSource(
+                  book?.image ||
+                    book?.coverUrl ||
+                    book?.cover_url ||
+                    book?.files?.cover?.url,
+                );
+                const priceLabel = formatBookPrice(book);
+                return (
+                  <TouchableOpacity
+                    key={String(book?.id || book?.bookId || book?.title)}
+                    style={styles.productCard}
+                    activeOpacity={0.85}
+                    onPress={() => navigation.navigate('ViewBook', { book })}>
+                    {coverSource ? (
+                      <Image source={coverSource} style={styles.productImage} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.productImageFallback}>
+                        <Text style={styles.productImageInitials}>
+                          {getInitials(book?.title || 'Book')}
+                        </Text>
+                      </View>
+                    )}
+                    <Text variant="bookTitle" style={styles.productTitle} numberOfLines={1}>
+                      {book?.title || 'Untitled Book'}
+                    </Text>
+                    {priceLabel ? (
+                      <Text style={styles.productPrice}>{priceLabel}</Text>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.stateBox}>
+              <Text style={styles.stateText}>No books published by this author yet.</Text>
+            </View>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -162,6 +275,23 @@ const styles = StyleSheet.create({
     height: 130,
     borderRadius: 65,
     marginBottom: 12,
+    backgroundColor: '#F1F5F9',
+  },
+  profileAvatarFallback: {
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    marginBottom: 12,
+    backgroundColor: '#E8F5E5',
+    borderWidth: 1.5,
+    borderColor: '#CBE7C5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileAvatarInitials: {
+    fontSize: 40,
+    fontWeight: '800',
+    color: '#2B7A1E',
   },
   roleText: {
     fontSize: 14,
@@ -172,12 +302,19 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     color: '#0F172A',
-    marginBottom: 10,
+    marginBottom: 4,
+  },
+  publisherText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: PRIMARY_GREEN,
+    marginBottom: 8,
   },
   ratingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    marginTop: 4,
   },
   ratingValue: {
     fontSize: 14,
@@ -207,7 +344,7 @@ const styles = StyleSheet.create({
   },
   aboutText: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     lineHeight: 22,
   },
   productsGrid: {
@@ -226,6 +363,23 @@ const styles = StyleSheet.create({
     height: GRID_ITEM_WIDTH * 1.15,
     borderRadius: 14,
     marginBottom: 8,
+    backgroundColor: '#F1F5F9',
+  },
+  productImageFallback: {
+    width: GRID_ITEM_WIDTH,
+    height: GRID_ITEM_WIDTH * 1.15,
+    borderRadius: 14,
+    marginBottom: 8,
+    backgroundColor: '#E8F5E5',
+    borderWidth: 1,
+    borderColor: '#CBE7C5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  productImageInitials: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#2B7A1E',
   },
   productTitle: {
     fontSize: 15,
@@ -237,6 +391,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: PRIMARY_GREEN,
+  },
+  stateBox: {
+    paddingVertical: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  stateText: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
   },
 });
 

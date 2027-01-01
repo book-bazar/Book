@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   ScrollView,
@@ -6,47 +6,80 @@ import {
   StyleSheet,
   Image,
   Dimensions,
-  StatusBar
+  StatusBar,
+  RefreshControl,
 } from 'react-native';
 import { AppText as Text } from '../../components/AppText';
 import ScreenHeaderTitle from '../../components/ScreenHeaderTitle';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useStatusBar } from '../../hooks/useStatusBar';
+import { getPublishers } from '../../services/api';
 
 const PRIMARY_GREEN = '#54AE44';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GRID_ITEM_WIDTH = (SCREEN_WIDTH - 40 - 24) / 3;
 
-const vendor1 = require('../../../assets/Vendors/Vendor1.jpg');
-const vendor2 = require('../../../assets/Vendors/Vendor2.jpg');
-const vendor3 = require('../../../assets/Vendors/Vendor3.jpg');
-const vendor4 = require('../../../assets/Vendors/Vendor4.jpg');
-const vendor5 = require('../../../assets/Vendors/Vendor5.jpg');
-const vendor6 = require('../../../assets/Vendors/Vendor6.jpg');
-const vendor7 = require('../../../assets/Vendors/Vendor7.jpg');
-const vendor8 = require('../../../assets/Vendors/Vendor8.jpg');
-const vendor9 = require('../../../assets/Vendors/Vendor9.jpg');
-const vendor10 = require('../../../assets/Vendors/Vendor10.jpg');
+const getInitials = (name = '') => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
 
-const categories = ['All', 'Books', 'Poems', 'Special for you', 'Stationery'];
-
-const vendorsData = [
-  { id: '1', name: 'Wattpad', image: vendor1, rating: 5 },
-  { id: '2', name: 'Kuromi', image: vendor2, rating: 5 },
-  { id: '3', name: 'Crane & Co', image: vendor3, rating: 5 },
-  { id: '4', name: 'GooDay', image: vendor4, rating: 5 },
-  { id: '5', name: 'Warehouse', image: vendor5, rating: 5 },
-  { id: '6', name: 'Peppa Pig', image: vendor6, rating: 5 },
-  { id: '7', name: 'Jstor', image: vendor7, rating: 5 },
-  { id: '8', name: 'Peloton', image: vendor8, rating: 5 },
-  { id: '9', name: 'Haymarket', image: vendor9, rating: 5 },
-  { id: '10', name: 'Oxford', image: vendor10, rating: 5 },
-];
+const getRemoteImageUri = (item) => {
+  const raw = item?.image || item?.profilePhoto || item?.logoUrl || item?.avatarUrl || '';
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : '';
+};
 
 const VendorsScreen = ({ navigation }) => {
   useStatusBar('dark-content');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [publishers, setPublishers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadPublishers = useCallback(async () => {
+    try {
+      const response = await getPublishers();
+      setPublishers(Array.isArray(response?.data) ? response.data : []);
+    } catch (err) {
+      setPublishers([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPublishers();
+  }, [loadPublishers]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await loadPublishers();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const categories = useMemo(() => {
+    const unique = Array.from(
+      new Set(
+        publishers
+          .map(p => String(p.category || '').trim())
+          .filter(Boolean)
+      )
+    );
+    return ['All', ...unique];
+  }, [publishers]);
+
+  const filteredPublishers = useMemo(() => {
+    if (selectedCategory === 'All') return publishers;
+    return publishers.filter(
+      p => String(p.category || '').trim().toLowerCase() === selectedCategory.toLowerCase()
+    );
+  }, [publishers, selectedCategory]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -69,7 +102,7 @@ const VendorsScreen = ({ navigation }) => {
           </Svg>
         </TouchableOpacity>
 
-        <ScreenHeaderTitle style={styles.headerTitle}>Vendors</ScreenHeaderTitle>
+        <ScreenHeaderTitle style={styles.headerTitle}>Publishers</ScreenHeaderTitle>
 
         <TouchableOpacity
           style={styles.iconButton}
@@ -87,67 +120,88 @@ const VendorsScreen = ({ navigation }) => {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}>
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            colors={[PRIMARY_GREEN]}
+            tintColor={PRIMARY_GREEN}
+          />
+        }>
         {/* Title Group */}
         <View style={styles.titleSection}>
-          <Text style={styles.subHeading}>Our Vendors</Text>
-          <Text variant="h1" style={styles.mainTitle}>Vendors</Text>
+          <Text style={styles.subHeading}>Our Publishers</Text>
+          <Text variant="h1" style={styles.mainTitle}>Publishers</Text>
         </View>
 
         {/* Filter Tabs */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabsContainer}>
-          {categories.map(cat => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                onPress={() => setSelectedCategory(cat)}
-                style={styles.tabItem}>
-                <Text
-                  style={[
-                    styles.tabText,
-                    isSelected && styles.activeTabText,
-                  ]}>
-                  {cat}
-                </Text>
-                {isSelected && <View style={styles.activeTabIndicator} />}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {categories.length > 1 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabsContainer}>
+            {categories.map(cat => {
+              const isSelected = selectedCategory === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  onPress={() => setSelectedCategory(cat)}
+                  style={styles.tabItem}>
+                  <Text
+                    style={[
+                      styles.tabText,
+                      isSelected && styles.activeTabText,
+                    ]}>
+                    {cat}
+                  </Text>
+                  {isSelected && <View style={styles.activeTabIndicator} />}
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
 
-        {/* Vendors 3-Column Grid */}
-        <View style={styles.vendorsGrid}>
-          {vendorsData.map(vendor => (
-            <TouchableOpacity
-              key={vendor.id}
-              style={styles.vendorCardItem}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('PublisherAuthors', { publisher: vendor })}>
-              <View style={styles.vendorLogoBox}>
-                <Image
-                  source={vendor.image}
-                  style={styles.vendorLogo}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text style={styles.vendorName} numberOfLines={1}>
-                {vendor.name}
-              </Text>
-              {/* Star Rating Row */}
-              <View style={styles.starsRow}>
-                {[1, 2, 3, 4, 5].map(star => (
-                  <Svg key={star} width={12} height={12} viewBox="0 0 24 24" fill="#000000">
-                    <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                  </Svg>
-                ))}
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {/* Publishers 3-Column Grid */}
+        {loading ? (
+          <Text style={styles.emptyText}>Loading publishers...</Text>
+        ) : filteredPublishers.length === 0 ? (
+          <Text style={styles.emptyText}>No publishers found.</Text>
+        ) : (
+          <View style={styles.vendorsGrid}>
+            {filteredPublishers.map(vendor => {
+              const imageUri = getRemoteImageUri(vendor);
+              const displayName = vendor.storeName || vendor.name || 'Publisher';
+              return (
+                <TouchableOpacity
+                  key={vendor.id}
+                  style={styles.vendorCardItem}
+                  activeOpacity={0.8}
+                  onPress={() => navigation.navigate('PublisherAuthors', { publisher: vendor })}>
+                  <View style={styles.vendorLogoBox}>
+                    {imageUri ? (
+                      <Image
+                        source={{ uri: imageUri }}
+                        style={styles.vendorLogo}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.vendorInitialsCircle}>
+                        <Text style={styles.vendorInitialsText}>{getInitials(displayName)}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.vendorName} numberOfLines={1}>
+                    {displayName}
+                  </Text>
+                  {vendor.category ? (
+                    <Text style={styles.vendorMeta} numberOfLines={1}>{vendor.category}</Text>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -233,22 +287,42 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 12,
+    overflow: 'hidden',
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   vendorLogo: {
-    width: '80%',
-    height: '80%',
+    width: '100%',
+    height: '100%',
+  },
+  vendorInitialsCircle: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#EDF8EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  vendorInitialsText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: PRIMARY_GREEN,
   },
   vendorName: {
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 4,
+    marginBottom: 2,
   },
-  starsRow: {
-    flexDirection: 'row',
-    gap: 2,
+  vendorMeta: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#94A3B8',
+    textAlign: 'center',
+    paddingVertical: 32,
   },
 });
 
