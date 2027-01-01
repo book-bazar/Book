@@ -58,16 +58,29 @@ const generateNextAccountId = async (typeOrModel, maybeType) => {
   if (!config) throw new Error(`Unknown account ID type: ${type}`);
 
   const supabase = getSupabaseAdmin();
+  const escapedPrefix = config.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${escapedPrefix}(\\d+)$`);
+
+  const highestSeq = await getHighestAccountSequence(type);
   const { data, error } = await supabase.rpc('next_formatted_id', {
     p_counter_name: type,
     p_prefix: config.prefix,
     p_pad_length: config.padLength ?? 2,
   });
 
-  if (error || !data) {
+  if (data) {
+    const match = pattern.exec(data);
+    const seq = match ? Number.parseInt(match[1], 10) : NaN;
+    if (Number.isFinite(seq) && seq > highestSeq) {
+      return data;
+    }
+  }
+
+  if (error && !Number.isFinite(highestSeq)) {
     throw new Error(`Unable to allocate a unique ${type} ID.${error?.message ? ` ${error.message}` : ''}`);
   }
-  return data;
+
+  return formatAccountId(type, highestSeq + 1);
 };
 
 const addAccountIdHook = () => {
