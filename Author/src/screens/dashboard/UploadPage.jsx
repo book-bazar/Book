@@ -905,7 +905,7 @@ export default function UploadPage({ author, context, onNavigateBack }) {
       let vendorId = String(author?.publisherVendorId || author?.publisher_vendor_id || '').trim()
 
       const shouldRefreshAuthor = Boolean(author?.id || author?._id || author?.auth_user_id || author?.email) && (
-        !nextVendor || nextVendor.toLowerCase() === 'bookbazar'
+        !vendorId || !nextVendor || nextVendor.toLowerCase() === 'bookbazar'
       )
 
       if (shouldRefreshAuthor) {
@@ -938,7 +938,7 @@ export default function UploadPage({ author, context, onNavigateBack }) {
         }
       }
 
-      if (vendorId && (!nextVendor || nextVendor.toLowerCase() === 'bookbazar')) {
+      if (vendorId) {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(vendorId)
         const { data: vendorRow } = isUuid
           ? await supabase.from('vendors').select('store_name, owner_name').eq('id', vendorId).maybeSingle()

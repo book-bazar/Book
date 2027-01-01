@@ -39,18 +39,14 @@ export function normalizeAuthor(row) {
   };
 }
 
-const isPlaceholderPublisherName = (name) => {
-  const clean = String(name || '').trim().toLowerCase();
-  return !clean || clean === 'bookbazar';
-};
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function enrichAuthorWithVendorName(author) {
+export async function enrichAuthorWithVendorName(author) {
   if (!author) return null;
   const vendorId = String(author.publisher_vendor_id || author.publisherVendorId || '').trim();
-  const currentName = String(author.publisher_name || author.publisherName || '').trim();
 
-  if (vendorId && isPlaceholderPublisherName(currentName)) {
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(vendorId);
+  if (vendorId) {
+    const isUuid = UUID_PATTERN.test(vendorId);
     const { data: vendorRow } = isUuid
       ? await supabase.from('vendors').select('id, vendor_id, store_name, owner_name').eq('id', vendorId).maybeSingle()
       : await supabase.from('vendors').select('id, vendor_id, store_name, owner_name').eq('vendor_id', vendorId).maybeSingle();

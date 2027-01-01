@@ -139,10 +139,13 @@ function ProfileScreen({ vendor, onVendorUpdated }) {
       const vendorId = vendor?.id || vendor?._id
       if (!vendorId) throw new Error('Your session has expired. Please sign in again.')
 
+      const previousStoreName = String(vendor?.storeName || '').trim()
+      const nextStoreName = form.storeName.trim()
+
       const { data: updatedRow, error: updateError } = await supabase
         .from('vendors')
         .update({
-          store_name: form.storeName.trim(),
+          store_name: nextStoreName,
           owner_name: form.ownerName.trim(),
           phone: form.phone.trim(),
           address: form.address.trim(),
@@ -158,6 +161,77 @@ function ProfileScreen({ vendor, onVendorUpdated }) {
 
       if (updateError || !updatedRow) {
         throw new Error(updateError?.message || 'Unable to save your profile.')
+      }
+
+      if (nextStoreName && nextStoreName !== previousStoreName) {
+        const vendorIds = [updatedRow.id, updatedRow.vendor_id, vendor?.vendorId].filter(Boolean).map(String)
+        try {
+          if (vendorIds.length > 0) {
+            const { error: authorByIdErr } = await supabase
+              .from('authors')
+              .update({ publisher_name: nextStoreName })
+              .in('publisher_vendor_id', vendorIds)
+            if (authorByIdErr) {
+              console.warn('[ProfileScreen] Failed to update authors publisher_name by vendor id:', authorByIdErr.message)
+            }
+          }
+          if (previousStoreName) {
+            const { error: authorByNameErr } = await supabase
+              .from('authors')
+              .update({ publisher_name: nextStoreName })
+              .eq('publisher_type', 'vendor')
+              .eq('publisher_name', previousStoreName)
+            if (authorByNameErr) {
+              console.warn('[ProfileScreen] Failed to update authors publisher_name by previous name:', authorByNameErr.message)
+            }
+          }
+        } catch (err) {
+          console.warn('[ProfileScreen] Unexpected error updating authors publisher_name:', err?.message)
+        }
+
+        try {
+          if (previousStoreName) {
+            const { error: booksByPubErr } = await supabase
+              .from('books')
+              .update({ publisher_name: nextStoreName, vendor: nextStoreName })
+              .eq('publisher_name', previousStoreName)
+            if (booksByPubErr) {
+              console.warn('[ProfileScreen] Failed to update books by publisher_name:', booksByPubErr.message)
+            }
+            const { error: booksByVendorErr } = await supabase
+              .from('books')
+              .update({ publisher_name: nextStoreName, vendor: nextStoreName })
+              .eq('vendor', previousStoreName)
+            if (booksByVendorErr) {
+              console.warn('[ProfileScreen] Failed to update books by vendor:', booksByVendorErr.message)
+            }
+          }
+          if (vendorIds.length > 0) {
+            const { data: vendorAuthors } = await supabase
+              .from('authors')
+              .select('id, author_id')
+              .in('publisher_vendor_id', vendorIds)
+            const authorIds = Array.from(
+              new Set(
+                (vendorAuthors || [])
+                  .flatMap(a => [a.id, a.author_id])
+                  .filter(Boolean)
+                  .map(String)
+              )
+            )
+            if (authorIds.length > 0) {
+              const { error: booksByAuthorErr } = await supabase
+                .from('books')
+                .update({ publisher_name: nextStoreName, vendor: nextStoreName })
+                .in('author_id', authorIds)
+              if (booksByAuthorErr) {
+                console.warn('[ProfileScreen] Failed to update books by author_id:', booksByAuthorErr.message)
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('[ProfileScreen] Unexpected error updating books vendor name:', err?.message)
+        }
       }
 
       const updatedVendor = mapVendorRow(updatedRow)

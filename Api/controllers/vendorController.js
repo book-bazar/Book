@@ -222,6 +222,82 @@ const loginVendor = async (req, res) => {
   }
 };
 
+const propagateVendorStoreName = async (supabase, vendor, previousStoreName, newStoreName) => {
+  const nextName = String(newStoreName || '').trim();
+  if (!nextName) return;
+  const oldName = String(previousStoreName || '').trim();
+  const vendorIds = [vendor?.id, vendor?.vendor_id].filter(Boolean).map(String);
+
+  try {
+    if (vendorIds.length > 0) {
+      const { error: authorByIdErr } = await supabase
+        .from('authors')
+        .update({ publisher_name: nextName })
+        .in('publisher_vendor_id', vendorIds);
+      if (authorByIdErr) {
+        console.warn('[vendorController] Failed to propagate store_name to authors by id:', authorByIdErr.message);
+      }
+    }
+    if (oldName && oldName !== nextName) {
+      const { error: authorByNameErr } = await supabase
+        .from('authors')
+        .update({ publisher_name: nextName })
+        .eq('publisher_type', 'vendor')
+        .eq('publisher_name', oldName);
+      if (authorByNameErr) {
+        console.warn('[vendorController] Failed to propagate store_name to authors by name:', authorByNameErr.message);
+      }
+    }
+  } catch (err) {
+    console.warn('[vendorController] Unexpected error propagating store_name to authors:', err.message);
+  }
+
+  try {
+    if (oldName && oldName !== nextName) {
+      const { error: booksByPublisherErr } = await supabase
+        .from('books')
+        .update({ publisher_name: nextName, vendor: nextName })
+        .eq('publisher_name', oldName);
+      if (booksByPublisherErr) {
+        console.warn('[vendorController] Failed to propagate store_name to books by publisher_name:', booksByPublisherErr.message);
+      }
+      const { error: booksByVendorErr } = await supabase
+        .from('books')
+        .update({ publisher_name: nextName, vendor: nextName })
+        .eq('vendor', oldName);
+      if (booksByVendorErr) {
+        console.warn('[vendorController] Failed to propagate store_name to books by vendor:', booksByVendorErr.message);
+      }
+    }
+
+    if (vendorIds.length > 0) {
+      const { data: vendorAuthors } = await supabase
+        .from('authors')
+        .select('id, author_id')
+        .in('publisher_vendor_id', vendorIds);
+      const authorIds = Array.from(
+        new Set(
+          (vendorAuthors || [])
+            .flatMap((a) => [a.id, a.author_id])
+            .filter(Boolean)
+            .map(String)
+        )
+      );
+      if (authorIds.length > 0) {
+        const { error: booksByAuthorErr } = await supabase
+          .from('books')
+          .update({ publisher_name: nextName, vendor: nextName })
+          .in('author_id', authorIds);
+        if (booksByAuthorErr) {
+          console.warn('[vendorController] Failed to propagate store_name to books by author_id:', booksByAuthorErr.message);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[vendorController] Unexpected error propagating store_name to books:', err.message);
+  }
+};
+
 const updateVendorProfile = async (req, res) => {
   try {
     const {
@@ -264,6 +340,12 @@ const updateVendorProfile = async (req, res) => {
     }
 
     const supabase = getSupabaseAdmin();
+    const { data: existingVendor } = await supabase
+      .from('vendors')
+      .select('id, vendor_id, store_name')
+      .eq('id', req.user.id)
+      .maybeSingle();
+
     const { data: updatedVendor, error: updateErr } = await supabase
       .from('vendors')
       .update({
@@ -283,6 +365,13 @@ const updateVendorProfile = async (req, res) => {
 
     if (updateErr) return sendError(res, 500, updateErr.message);
     if (!updatedVendor) return sendError(res, 404, 'Vendor not found');
+
+    await propagateVendorStoreName(
+      supabase,
+      updatedVendor,
+      existingVendor?.store_name,
+      normalizedStoreName
+    );
 
     return sendSuccess(res, 200, 'Profile updated successfully', formatVendor(updatedVendor));
   } catch (err) {

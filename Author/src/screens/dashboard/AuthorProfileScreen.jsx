@@ -101,23 +101,19 @@ export default function AuthorProfileScreen({ author, onAuthorUpdated }) {
           freshRow?.publisher_vendor_id || propVendorId || '',
         ).trim()
 
-        if (vendorId && isBlankOrDefaultPublisher(resolvedName)) {
-          let vendorRow = null
-          const byId = await supabase
-            .from('vendors')
-            .select('store_name, owner_name')
-            .eq('id', vendorId)
-            .maybeSingle()
-          vendorRow = byId?.data || null
-
-          if (!vendorRow) {
-            const byVendorId = await supabase
-              .from('vendors')
-              .select('store_name, owner_name')
-              .eq('vendor_id', vendorId)
-              .maybeSingle()
-            vendorRow = byVendorId?.data || null
-          }
+        if (vendorId) {
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(vendorId)
+          const { data: vendorRow } = isUuid
+            ? await supabase
+                .from('vendors')
+                .select('store_name, owner_name')
+                .eq('id', vendorId)
+                .maybeSingle()
+            : await supabase
+                .from('vendors')
+                .select('store_name, owner_name')
+                .eq('vendor_id', vendorId)
+                .maybeSingle()
 
           const vendorStoreName = String(
             vendorRow?.store_name || vendorRow?.owner_name || '',

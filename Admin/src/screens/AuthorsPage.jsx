@@ -671,27 +671,43 @@ export default function AuthorsPage() {
     setLoading(true)
     setLoadError('')
     try {
-      const { data, error } = await supabase
-        .from('authors')
-        .select('*')
-        .order('created_at', { ascending: false })
+      const [{ data, error }, { data: vendorRows }] = await Promise.all([
+        supabase
+          .from('authors')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('vendors')
+          .select('id, vendor_id, store_name, owner_name'),
+      ])
       if (error) {
         throw new Error(error.message || 'Unable to load authors from the database.')
       }
-      setAuthors((data || []).map((author) => ({
-        ...author,
-        _id: author.id,
-        authorId: formatAuthorId(author.author_id),
-        penName: author.pen_name,
-        profilePhoto: author.profile_photo,
-        publishedBooks: author.published_books,
-        publisherType: author.publisher_type,
-        publisherVendorId: author.publisher_vendor_id,
-        publisherName: author.publisher_name,
-        rejectionReason: author.rejection_reason,
-        createdAt: author.created_at,
-        booksCount: Number(author.published_books ?? 0),
-      })))
+      const vendorMap = new Map()
+      for (const vendor of vendorRows || []) {
+        const displayName = String(vendor.store_name || vendor.owner_name || '').trim()
+        if (!displayName) continue
+        if (vendor.id) vendorMap.set(String(vendor.id), displayName)
+        if (vendor.vendor_id) vendorMap.set(String(vendor.vendor_id), displayName)
+      }
+      setAuthors((data || []).map((author) => {
+        const vendorKey = String(author.publisher_vendor_id || '').trim()
+        const livePublisherName = vendorKey ? (vendorMap.get(vendorKey) || '') : ''
+        return {
+          ...author,
+          _id: author.id,
+          authorId: formatAuthorId(author.author_id),
+          penName: author.pen_name,
+          profilePhoto: author.profile_photo,
+          publishedBooks: author.published_books,
+          publisherType: author.publisher_type,
+          publisherVendorId: author.publisher_vendor_id,
+          publisherName: livePublisherName || author.publisher_name,
+          rejectionReason: author.rejection_reason,
+          createdAt: author.created_at,
+          booksCount: Number(author.published_books ?? 0),
+        }
+      }))
     } catch (error) {
       setAuthors([])
       setLoadError(error.message || 'Unable to connect to Supabase.')
@@ -868,7 +884,7 @@ export default function AuthorsPage() {
       return true
     })
     .filter((a) =>
-      [a.name, a.penName, a.email, a.phone, a.genre]
+      [a.name, a.penName, a.email, a.phone, a.genre, a.publisherName]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
