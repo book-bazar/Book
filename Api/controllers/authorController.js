@@ -80,8 +80,8 @@ const registerAuthor = async (req, res) => {
     if (!normalizedPenName) {
       return sendError(res, 400, 'Pen name is required');
     }
-    if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'-]*$/u.test(normalizedPenName) || !hasDistinctLetters(normalizedPenName)) {
-      return sendError(res, 400, 'Enter a valid pen name using letters or numbers');
+    if (!normalizedPenName) {
+      return sendError(res, 400, 'Pen name is required');
     }
 
     const { data: existingPenName, error: penErr } = await supabase
@@ -189,8 +189,8 @@ const registerAuthorByVendor = async (req, res) => {
     if (phone && !/^\d{10}$/.test(phone)) {
       return sendError(res, 400, 'Phone number must contain exactly 10 digits');
     }
-    if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'-]*$/u.test(penName) || !hasDistinctLetters(penName)) {
-      return sendError(res, 400, 'Enter a valid pen name using letters or numbers');
+    if (!penName) {
+      return sendError(res, 400, 'Pen name is required');
     }
     const parsedPublishedBooks = publishedBooks === undefined || publishedBooks === ''
       ? 0
@@ -375,8 +375,8 @@ const updateAuthorProfile = async (req, res) => {
     if (!/^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(normalizedName) || !hasDistinctLetters(normalizedName)) {
       return sendError(res, 400, 'Enter a valid full name using letters only');
     }
-    if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'-]*$/u.test(normalizedPenName) || !hasDistinctLetters(normalizedPenName)) {
-      return sendError(res, 400, 'Enter a valid pen name using letters or numbers');
+    if (!normalizedPenName) {
+      return sendError(res, 400, 'Pen name is required');
     }
     if (normalizedPhone && !/^\d{10}$/.test(normalizedPhone)) {
       return sendError(res, 400, 'Phone number must contain exactly 10 digits');

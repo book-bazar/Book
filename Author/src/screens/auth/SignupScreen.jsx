@@ -7,7 +7,6 @@ import LegalPoliciesModal from '../../components/common/LegalPoliciesModal'
 
 const signupSteps = ['Personal Information', 'Writing Profile']
 const personNamePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u
-const penNamePattern = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'-]*$/u
 const hasDistinctLetters = value => new Set(value.toLocaleLowerCase().match(/\p{L}/gu) || []).size >= 2
 
 export default function Signup({ onLogin }) {
@@ -233,10 +232,6 @@ export default function Signup({ onLogin }) {
     }
     if (step === 1 && (!personNamePattern.test(form.fullName.trim()) || !hasDistinctLetters(form.fullName))) {
       setError('Enter A Valid Full Name Using Letters Only.')
-      return
-    }
-    if (step === 1 && (!penNamePattern.test(form.penName.trim()) || !hasDistinctLetters(form.penName))) {
-      setError('Enter A Valid Pen Name Using Letters Or Numbers.')
       return
     }
     if (step === 1 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {

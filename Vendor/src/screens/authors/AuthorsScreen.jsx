@@ -66,7 +66,6 @@ const initialForm = {
   genre: '', experience: '', publishedBooks: '', bio: '',
 }
 const personNamePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u
-const penNamePattern = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'-]*$/u
 const hasDistinctLetters = value => new Set(value.toLocaleLowerCase().match(/\p{L}/gu) || []).size >= 2
 
 function AuthorsScreen({ vendor }) {
@@ -235,10 +234,6 @@ function AuthorsScreen({ vendor }) {
     }
     if (!personNamePattern.test(name) || !hasDistinctLetters(name)) {
       setFormError('Enter a valid full name using letters only.')
-      return
-    }
-    if (!penNamePattern.test(penName) || !hasDistinctLetters(penName)) {
-      setFormError('Enter a valid pen name using letters or numbers.')
       return
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
