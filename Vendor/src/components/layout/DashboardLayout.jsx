@@ -68,6 +68,10 @@ function DashboardLayout({ vendor, onVendorUpdated, onLogout }) {
               setBookContext(null)
               setPage(fromBooks ? 'My Books' : 'Dashboard')
             }}
+            onNavigateToBooks={() => {
+              setBookContext(null)
+              setPage('My Books')
+            }}
           />
         )}
         {page === 'My Books'    && (

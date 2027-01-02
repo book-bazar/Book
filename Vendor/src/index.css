@@ -1136,3 +1136,79 @@ html[data-theme="dark"] input[type="checkbox"]:checked {
   border-color: #54ae44 !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.2 8.4 6.5 11.7 12.8 4.6'/%3E%3C/svg%3E") !important;
 }
+
+/* Upload success confirmation popup */
+.upload-success-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+}
+.upload-success-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 24px 24px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+  text-align: center;
+}
+html[data-theme="dark"] .upload-success-card {
+  background: #000000;
+  color: #f5f5f5;
+  border-color: #27272a;
+}
+.upload-success-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(84, 174, 68, 0.14);
+  color: #54ae44;
+  font-size: 28px;
+  font-weight: 700;
+}
+.upload-success-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+}
+html[data-theme="dark"] .upload-success-title {
+  color: #f5f5f5;
+}
+.upload-success-message {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #4b5563;
+}
+html[data-theme="dark"] .upload-success-message {
+  color: #d4d4d8;
+}
+.upload-success-ok-btn {
+  min-width: 120px;
+  height: 40px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 10px;
+  background: #54ae44;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.upload-success-ok-btn:hover {
+  background: #469638;
+}

@@ -23,7 +23,31 @@ const genreOptions = [
 ]
 
 const formatOptions = ['.pdf', '.epub']
-const languageOptions = ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam']
+const languageOptions = [
+  'Assamese',
+  'Bengali',
+  'Bodo',
+  'Dogri',
+  'English',
+  'Gujarati',
+  'Hindi',
+  'Kannada',
+  'Kashmiri',
+  'Konkani',
+  'Maithili',
+  'Malayalam',
+  'Manipuri',
+  'Marathi',
+  'Nepali',
+  'Odia',
+  'Punjabi',
+  'Sanskrit',
+  'Santali',
+  'Sindhi',
+  'Tamil',
+  'Telugu',
+  'Urdu',
+]
 const presetEditionOptions = ['1', '2', '3', '4', '5']
 const editionOptions = [...presetEditionOptions, 'Custom']
 
@@ -168,14 +192,17 @@ function CustomSelect({
   options = [],
   placeholder = 'Select',
   disabled = false,
+  searchable = false,
 }) {
   const [isOpen, setIsOpen] = useState(false)
+  const [search, setSearch] = useState('')
   const containerRef = useRef(null)
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
         setIsOpen(false)
+        setSearch('')
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -186,6 +213,13 @@ function CustomSelect({
     if (typeof opt === 'string') return opt === value
     return opt?.value === value
   })
+
+  const filteredOptions = searchable && search.trim()
+    ? options.filter((opt) => {
+        const optLabel = typeof opt === 'string' ? opt : (opt?.label || '')
+        return optLabel.toLowerCase().includes(search.trim().toLowerCase())
+      })
+    : options
 
   const displayLabel = selectedOption
     ? (typeof selectedOption === 'string' ? selectedOption : selectedOption.label)
@@ -211,25 +245,55 @@ function CustomSelect({
 
       {isOpen && !disabled && (
         <div className="upload-fs-dropdown-menu">
-          {options.map((opt) => {
-            const optVal = typeof opt === 'string' ? opt : opt.value
-            const optLabel = typeof opt === 'string' ? opt : opt.label
-            const isSelected = value === optVal
-
-            return (
-              <div
-                key={optVal}
-                className={`upload-fs-dropdown-item ${isSelected ? 'selected' : ''}`}
-                onClick={() => {
-                  if (onChange) onChange(optVal)
-                  setIsOpen(false)
+          {searchable && (
+            <div style={{ padding: '6px 8px', position: 'sticky', top: 0, background: 'inherit', zIndex: 1, borderBottom: '1px solid rgba(84, 174, 68, 0.2)' }}>
+              <input
+                type="text"
+                placeholder={`Search ${label}...`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                autoFocus
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(84, 174, 68, 0.45)',
+                  background: 'transparent',
+                  color: 'inherit',
+                  fontSize: '13px',
+                  outline: 'none',
                 }}
-              >
-                <span className="item-title">{optLabel}</span>
-                {isSelected && <span className="item-check">✓</span>}
-              </div>
-            )
-          })}
+              />
+            </div>
+          )}
+          {filteredOptions.length === 0 ? (
+            <div className="upload-fs-dropdown-item" style={{ opacity: 0.7, cursor: 'default' }}>
+              No matching {label.toLowerCase()} found.
+            </div>
+          ) : (
+            filteredOptions.map((opt) => {
+              const optVal = typeof opt === 'string' ? opt : opt.value
+              const optLabel = typeof opt === 'string' ? opt : opt.label
+              const isSelected = value === optVal
+
+              return (
+                <div
+                  key={optVal}
+                  className={`upload-fs-dropdown-item ${isSelected ? 'selected' : ''}`}
+                  onClick={() => {
+                    if (onChange) onChange(optVal)
+                    setIsOpen(false)
+                    setSearch('')
+                  }}
+                >
+                  <span className="item-title">{optLabel}</span>
+                  {isSelected && <span className="item-check">✓</span>}
+                </div>
+              )
+            })
+          )}
         </div>
       )}
     </div>
@@ -884,7 +948,7 @@ const generateAuthorBookId = async (authorCode) => {
   return `${cleanCode}-${maxSeq + 1}`
 }
 
-export default function UploadPage({ author, context, onNavigateBack }) {
+export default function UploadPage({ author, context, onNavigateBack, onNavigateToBooks }) {
   const authorDisplayName = String(author?.name || author?.penName || '').trim()
   const authorVendorName = resolveAuthorVendorName(author)
   const [resolvedVendorName, setResolvedVendorName] = useState(authorVendorName)
@@ -1236,9 +1300,9 @@ export default function UploadPage({ author, context, onNavigateBack }) {
         </div>
       </header>
 
-      {feedback && (
+      {feedback && feedback.type !== 'success' && (
         <div className={`upload-fs-feedback ${feedback.type}`} role="alert">
-          {feedback.type === 'success' ? '✓ ' : '⚠ '} {feedback.message}
+          ⚠ {feedback.message}
         </div>
       )}
 
@@ -1318,10 +1382,11 @@ export default function UploadPage({ author, context, onNavigateBack }) {
               <CustomSelect
                 label="Languages"
                 required
-                value={form.language || 'English'}
+                searchable
+                value={form.language || ''}
                 onChange={update('language')}
                 options={languageOptions}
-                placeholder="Select Language"
+                placeholder="Choose your language"
                 disabled={isView}
               />
 
@@ -1601,6 +1666,26 @@ export default function UploadPage({ author, context, onNavigateBack }) {
         </div>
       </form>
       <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
+      {feedback && feedback.type === 'success' && (
+        <div className="upload-success-backdrop" role="dialog" aria-modal="true" aria-labelledby="upload-success-title">
+          <div className="upload-success-card">
+            <div className="upload-success-icon" aria-hidden="true">✓</div>
+            <h3 id="upload-success-title" className="upload-success-title">Success</h3>
+            <p className="upload-success-message">{feedback.message}</p>
+            <button
+              type="button"
+              className="upload-success-ok-btn"
+              onClick={() => {
+                setFeedback(null)
+                if (onNavigateToBooks) onNavigateToBooks()
+                else if (onNavigateBack) onNavigateBack()
+              }}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

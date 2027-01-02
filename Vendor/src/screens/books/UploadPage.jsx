@@ -24,7 +24,31 @@ const genreOptions = [
 ]
 
 const formatOptions = ['.pdf', '.epub']
-const languageOptions = ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam']
+const languageOptions = [
+  'Assamese',
+  'Bengali',
+  'Bodo',
+  'Dogri',
+  'English',
+  'Gujarati',
+  'Hindi',
+  'Kannada',
+  'Kashmiri',
+  'Konkani',
+  'Maithili',
+  'Malayalam',
+  'Manipuri',
+  'Marathi',
+  'Nepali',
+  'Odia',
+  'Punjabi',
+  'Sanskrit',
+  'Santali',
+  'Sindhi',
+  'Tamil',
+  'Telugu',
+  'Urdu'
+]
 const editionPresetOptions = ['1', '2', '3', '4', '5']
 const editionOptions = [...editionPresetOptions, 'Custom']
 
@@ -1128,7 +1152,7 @@ const UPLOAD_PAGE_CSS = `
 }
 `
 
-export default function UploadPage({ vendor, context, onNavigateBack }) {
+export default function UploadPage({ vendor, context, onNavigateBack, onNavigateToBooks }) {
   const vendorDisplayName = vendor?.storeName || vendor?.ownerName || vendor?.name || ''
   const [mode, setMode] = useState(context?.mode || 'create')
   const [currentBook, setCurrentBook] = useState(context?.book || null)
@@ -1450,9 +1474,9 @@ export default function UploadPage({ vendor, context, onNavigateBack }) {
         </div>
       </header>
 
-      {feedback && (
+      {feedback && feedback.type !== 'success' && (
         <div className={`upload-fs-feedback ${feedback.type}`} role="alert">
-          {feedback.type === 'success' ? '✓ ' : '⚠ '} {feedback.message}
+          ⚠ {feedback.message}
         </div>
       )}
 
@@ -1533,12 +1557,13 @@ export default function UploadPage({ vendor, context, onNavigateBack }) {
                 disabled={isView}
               />
 
-              <CustomSelect
+              <SearchableSelect
                 label="Language"
                 required
                 value={form.language}
                 onChange={update('language')}
                 options={languageOptions}
+                placeholder="Choose your language"
                 disabled={isView}
               />
 
@@ -1875,6 +1900,26 @@ export default function UploadPage({ vendor, context, onNavigateBack }) {
         </div>
       </form>
       <LegalPoliciesModal open={Boolean(legalPolicy)} initialPolicy={legalPolicy || 'terms'} onClose={() => setLegalPolicy(null)} />
+      {feedback && feedback.type === 'success' && (
+        <div className="upload-success-backdrop" role="dialog" aria-modal="true" aria-labelledby="upload-success-title">
+          <div className="upload-success-card">
+            <div className="upload-success-icon" aria-hidden="true">✓</div>
+            <h3 id="upload-success-title" className="upload-success-title">Success</h3>
+            <p className="upload-success-message">{feedback.message}</p>
+            <button
+              type="button"
+              className="upload-success-ok-btn"
+              onClick={() => {
+                setFeedback(null)
+                if (onNavigateToBooks) onNavigateToBooks()
+                else if (onNavigateBack) onNavigateBack()
+              }}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

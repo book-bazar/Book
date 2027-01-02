@@ -4,7 +4,12 @@ import { API_BASE_URL } from '../constants'
 import { BOOK_GENRES } from '../bookGenres'
 
 const formatOptions = ['.pdf', '.epub']
-const languageOptions = ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam']
+const languageOptions = [
+  'Assamese', 'Bengali', 'Bodo', 'Dogri', 'English', 'Gujarati', 'Hindi',
+  'Kannada', 'Kashmiri', 'Konkani', 'Maithili', 'Malayalam', 'Manipuri',
+  'Marathi', 'Nepali', 'Odia', 'Punjabi', 'Sanskrit', 'Santali', 'Sindhi',
+  'Tamil', 'Telugu', 'Urdu'
+]
 const editionPresetOptions = ['1', '2', '3', '4', '5']
 const editionOptions = [...editionPresetOptions, 'Custom']
 
@@ -15,7 +20,7 @@ const createUploadForm = () => ({
   author: '',
   category: 'Fiction',
   format: '.pdf',
-  language: 'English',
+  language: '',
   price: '',
   discount: '',
   appPrice: '',
@@ -1848,9 +1853,9 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
         </div>
       </header>
 
-      {feedback && (
+      {feedback && feedback.type !== 'success' && (
         <div className={`upload-fs-feedback ${feedback.type}`} role="alert">
-          {feedback.type === 'success' ? '✓' : '⚠'} {feedback.message}
+          ⚠ {feedback.message}
         </div>
       )}
 
@@ -1937,13 +1942,13 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
                 disabled={isView}
               />
 
-              <CustomSelect
+              <SearchableSelect
                 label="Languages"
                 required
-                value={form.language || 'English'}
+                value={form.language || ''}
                 onChange={update('language')}
                 options={languageOptions}
-                placeholder="Select Language"
+                placeholder="Choose your language"
                 disabled={isView}
               />
 
@@ -2250,6 +2255,25 @@ export default function UploadPage({ context, onClearContext, onNavigateBack }) 
           </div>
         </section>
       </form>
+      {feedback && feedback.type === 'success' && (
+        <div className="upload-success-backdrop" role="dialog" aria-modal="true" aria-labelledby="upload-success-title">
+          <div className="upload-success-card">
+            <div className="upload-success-icon" aria-hidden="true">✓</div>
+            <h3 id="upload-success-title" className="upload-success-title">Success</h3>
+            <p className="upload-success-message">{feedback.message}</p>
+            <button
+              type="button"
+              className="upload-success-ok-btn"
+              onClick={() => {
+                setFeedback(null)
+                if (onNavigateBack) onNavigateBack()
+              }}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

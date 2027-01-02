@@ -9,7 +9,45 @@ const signupSteps = ['Personal Information', 'Writing Profile']
 const personNamePattern = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u
 const hasDistinctLetters = value => new Set(value.toLocaleLowerCase().match(/\p{L}/gu) || []).size >= 2
 
+const getSignupApiBases = () => {
+  const bases = [API_BASE_URL]
+  if (
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    !String(API_BASE_URL).includes('localhost:5004')
+  ) {
+    bases.push('http://localhost:5004/api')
+  }
+  return bases
+}
+
+const fetchSignupApi = async (path, options = {}) => {
+  let lastError = null
+  for (const base of getSignupApiBases()) {
+    const maxAttempts = base === API_BASE_URL ? 2 : 1
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        const res = await fetch(`${base}${path}`, options)
+        if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 1500))
+          continue
+        }
+        return res
+      } catch (err) {
+        lastError = err
+        if (attempt < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 1500))
+        }
+      }
+    }
+  }
+  throw lastError || new Error('Unable to reach the BookBazar API server.')
+}
+
 export default function Signup({ onLogin }) {
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/health`).catch(() => {})
+  }, [])
   const [step, setStep] = useState(1)
   const [agreedTerms, setAgreedTerms] = useState(false)
   const [termsError, setTermsError] = useState(false)
@@ -169,7 +207,7 @@ export default function Signup({ onLogin }) {
         setError('An author account with this email already exists.')
         return
       }
-      const res = await fetch(`${API_BASE_URL}/auth/send-author-email-otp`, {
+      const res = await fetchSignupApi('/auth/send-author-email-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail }),
@@ -204,7 +242,7 @@ export default function Signup({ onLogin }) {
     setOtpMessage('')
     setOtpVerifying(true)
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/verify-email-otp`, {
+      const res = await fetchSignupApi('/auth/verify-email-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, otp: emailOtp }),
@@ -282,7 +320,7 @@ export default function Signup({ onLogin }) {
     setSubmitting(true)
     try {
       const cleanEmail = form.email.trim().toLowerCase()
-      const response = await fetch(`${API_BASE_URL}/authors/register`, {
+      const response = await fetchSignupApi('/authors/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
